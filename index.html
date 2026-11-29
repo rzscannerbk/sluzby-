@@ -891,7 +891,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.28</span>
+      <span class="ver" id="verDiag">v6.29</span>
     </div>
   </div>
 </header>
@@ -1026,8 +1026,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.28"></script>
-<script src="sluzby-chat.js?v=6.28"></script>
+<script src="sluzby-core.js?v=6.29"></script>
+<script src="sluzby-chat.js?v=6.29"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -2834,8 +2834,16 @@ function appBadge(){
   try { if (navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch (e){}
   try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:"badge", n}); } catch (e){}
 }
+// po otevření aplikace uklidit její notifikace z lišty – co je nového, je vidět uvnitř (iOS od 16.4, Android)
+function clearNotifs(){
+  try {
+    if (!navigator.serviceWorker) return;
+    navigator.serviceWorker.ready.then(r => r.getNotifications ? r.getNotifications() : []).then(ns => (ns || []).forEach(n => n.close())).catch(() => {});
+  } catch (e){}
+}
+clearNotifs();
 // po návratu do aplikace přepsat počet, který mezitím zvyšovaly notifikace
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ BADGE_LAST = -1; appBadge(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ BADGE_LAST = -1; appBadge(); clearNotifs(); } });
 function updateBadge(){
   const b = document.getElementById("swapBadge"), n = incoming().length;
   b.textContent = n; b.hidden = !n; appBadge();
