@@ -105,7 +105,8 @@ body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:v
 .tile.prev{border-style:dashed}
 .tile.today{outline:2px solid var(--now);outline-offset:3px}
 @keyframes cardPuls{0%,100%{transform:scale(1)}25%{transform:scale(1.3)}50%{transform:scale(1)}75%{transform:scale(1.3)}}
-.card-ghost{position:fixed!important;z-index:60;margin:0!important;pointer-events:none;animation:cardPuls 1.8s ease-in-out;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.card-ghost .u2p .tag.sw{display:none} /* jako v levé timeline (.group) */
+.card-ghost{overflow:hidden;position:fixed!important;z-index:60;margin:0!important;pointer-events:none;animation:cardPuls 1.8s ease-in-out;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .tile.my-d{background:#F2D24A;color:#1D2A4D;border-color:#1D2A4D}
 .tile.my-n{background:#4B3F9E;color:#fff;border-color:#1D2A4D}
 .tile.my-dn{background:linear-gradient(to bottom right,#F2D24A 0 calc(50% - .5px),#4B3F9E calc(50% + .5px) 100%);color:#1D2A4D;border-color:#1D2A4D}
@@ -783,6 +784,7 @@ button.cal-day{cursor:pointer}
 /* úvodní obrazovka */
 .u2-splash{position:fixed;inset:0;z-index:200;background:#1D2A4D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .3s}
 .u2-splash.out{opacity:0;pointer-events:none}
+.u2-splash .u2v{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);text-align:center;font-size:15px;color:rgba(255,255,255,.55);letter-spacing:.04em}
 .u2-splash .ic{width:132px;height:132px;border-radius:30px;background:#25345E;display:flex;align-items:center;justify-content:center}
 .u2-splash b{font-family:var(--f-cond);font-size:32px}
 .u2-splash .ld{width:120px;height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
@@ -838,7 +840,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.32</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -893,7 +895,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.31</span>
+      <span class="ver" id="verDiag">v6.32</span>
     </div>
   </div>
 </header>
@@ -1028,8 +1030,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.31"></script>
-<script src="sluzby-chat.js?v=6.31"></script>
+<script src="sluzby-core.js?v=6.32"></script>
+<script src="sluzby-chat.js?v=6.32"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1520,21 +1522,41 @@ function goNow(smooth){
 }
 
 /* klepnutí na den / tažení pravým sloupcem */
-let drag = null, suppressClick = false;
-right.addEventListener("pointerdown", e => { drag = {y:e.clientY, top:left.scrollTop, id:e.pointerId, moved:false}; });
+let drag = null, suppressClick = false, coast = 0;
+// setrvačnost: po puštění prstu levá timeline ještě dojíždí a plynule zpomalí
+const stopCoast = () => { if (coast){ cancelAnimationFrame(coast); coast = 0; } };
+right.addEventListener("pointerdown", e => { stopCoast(); drag = {y:e.clientY, top:left.scrollTop, id:e.pointerId, moved:false, s:[]}; });
 right.addEventListener("pointermove", e => {
   if (!drag) return;
   const dy = e.clientY - drag.y;
   if (!drag.moved && Math.abs(dy) > 6){ drag.moved = true; right.setPointerCapture(drag.id); right.classList.add("dragging"); }
-  if (drag.moved) left.scrollTop = drag.top - dy * ratio();
+  if (drag.moved){
+    left.scrollTop = drag.top - dy * ratio();
+    const t = performance.now(); drag.s.push([t, left.scrollTop]); while (drag.s.length > 2 && t - drag.s[0][0] > 100) drag.s.shift();
+  }
 });
 const endDrag = () => {
-  if (drag && drag.moved){ suppressClick = true; setTimeout(() => suppressClick = false, 60); }
+  if (drag && drag.moved){
+    suppressClick = true; setTimeout(() => suppressClick = false, 60);
+    const s = drag.s, a = s[0], b = s[s.length - 1];
+    let v = a && b && b[0] - a[0] > 10 && performance.now() - b[0] < 80 ? (b[1] - a[1]) / (b[0] - a[0]) : 0; // px/ms
+    if (Math.abs(v) > 0.15 && !reduceMotion){
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min(40, now - last); last = now;
+        const before = left.scrollTop; left.scrollTop += v * dt;
+        v *= Math.pow(0.996, dt); // tření – čím nižší, tím dřív zastaví
+        coast = Math.abs(v) > 0.02 && left.scrollTop !== before ? requestAnimationFrame(step) : 0;
+      };
+      coast = requestAnimationFrame(step);
+    }
+  }
   drag = null; right.classList.remove("dragging");
 };
+left.addEventListener("touchstart", stopCoast, {passive:true});
 right.addEventListener("pointerup", endDrag);
 right.addEventListener("pointercancel", endDrag);
-right.addEventListener("wheel", e => { e.preventDefault(); left.scrollTop += e.deltaY * ratio(); }, {passive:false});
+right.addEventListener("wheel", e => { e.preventDefault(); stopCoast(); left.scrollTop += e.deltaY * ratio(); }, {passive:false});
 track.addEventListener("click", e => {
   if (suppressClick) return;
   const t = e.target.closest(".tile"); if (!t) return;
