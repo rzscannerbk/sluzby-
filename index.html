@@ -891,7 +891,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.29</span>
+      <span class="ver" id="verDiag">v6.30</span>
     </div>
   </div>
 </header>
@@ -1026,8 +1026,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.29"></script>
-<script src="sluzby-chat.js?v=6.29"></script>
+<script src="sluzby-core.js?v=6.30"></script>
+<script src="sluzby-chat.js?v=6.30"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -2737,7 +2737,7 @@ function reqGo(e, admin){
   if (e.target.closest("button, a, summary, select, input, textarea, label")) return;
   const box = e.target.closest(".req[data-id]"); if (!box) return;
   const id = box.dataset.id;
-  const r = [...PENDING, ...SWAPS_MONTH, ...MY_OD, ...MY_ZA].find(x => x.id === id); if (!r || !r.mesic) return;
+  const r = [...PENDING, ...SWAPS_MONTH, ...MY_ODA, ...MY_ZAA, ...(ADM_LOG || [])].find(x => x.id === id); if (!r || !r.mesic) return;
   if (!admin && SELF && !(r.typ === "volno" && r.od.jmeno !== SELF)){ openReqCal(r); return; }
   const t = reqDay(r, admin); if (t.den) goToDay(r.mesic, t.den, t.kind);
 }
@@ -2779,7 +2779,7 @@ const ADMINS = ["juracka.1048@rzscanner.cz"]; // jen pro zobrazení tlačítek �
 let SELF = null, SELF_NO = null, SELF_EMAIL = "";
 let PENDING = [], SWAPS_MONTH = [], EFF = null, EFF_T = null, NOTES = {};
 let unsubPending = null, unsubSwaps = null, unsubMine = [];
-let MY_OD = [], MY_ZA = [];
+let MY_OD = [], MY_ZA = [], MY_ODA = [], MY_ZAA = [], ADM_LOG = null, unsubLog = null; // *A = všechny moje žádosti bez ohledu na stav a měsíc
 
 function resolveSelf(){
   const u = auth && auth.currentUser;
@@ -2958,15 +2958,18 @@ function renderVym(){
   if (vym.hidden) return;
   if (typeof markReqSeen === "function") markReqSeen(db, PENDING.filter(r => r.stav === "ceka" && ((r.zaCislo == null && r.odCislo !== SELF_NO && !sameShift(r)) || r.zaCislo === SELF_NO)), SELF_NO);
   const reqHTML = (r, a) => reqCard(r, a, "Můj kalendář");
-  const forMe = PENDING.filter(r => r.stav === "ceka" && r.zaCislo === SELF_NO);
-  const moves = isAdminUI() ? PENDING.filter(r => r.stav === "ceka" && (r.typ === "presun" || r.typ === "volno")) : [];
-  const propsForMe = PENDING.filter(r => r.stav === "navrh" && r.odCislo === SELF_NO);
-  const offersAll = PENDING.filter(r => r.stav === "ceka" && r.zaCislo == null && r.odCislo !== SELF_NO && !sameShift(r));
+  const PEND = PENDING.slice().sort((a, b) => tsMs(b.vytvoreno) - tsMs(a.vytvoreno));
+  const forMe = PEND.filter(r => r.stav === "ceka" && r.zaCislo === SELF_NO);
+  const moves = isAdminUI() ? PEND.filter(r => r.stav === "ceka" && (r.typ === "presun" || r.typ === "volno")) : [];
+  const propsForMe = PEND.filter(r => r.stav === "navrh" && r.odCislo === SELF_NO);
+  const offersAll = PEND.filter(r => r.stav === "ceka" && r.zaCislo == null && r.odCislo !== SELF_NO && !sameShift(r));
   const offers = offersAll.filter(r => !HIDDEN.has(r.id));
   const hidden = offersAll.filter(r => HIDDEN.has(r.id));
-  const mine = PENDING.filter(r => (r.stav === "ceka" && r.odCislo === SELF_NO) || (r.stav === "navrh" && r.zaCislo === SELF_NO));
-  const done = SWAPS_MONTH.filter(r => r.stav !== "ceka" && r.stav !== "navrh" && (r.odCislo === SELF_NO || r.zaCislo === SELF_NO))
-    .sort((a,b) => tsMs(b.vyrizeno) - tsMs(a.vyrizeno));
+  const mine = PEND.filter(r => (r.stav === "ceka" && r.odCislo === SELF_NO) || (r.stav === "navrh" && r.zaCislo === SELF_NO));
+  // vyřízené ze všech měsíců, nejnovější nahoře
+  const done = [...MY_ODA, ...MY_ZAA].filter((r, i, a) => r.stav !== "ceka" && r.stav !== "navrh" && a.findIndex(x => x.id === r.id) === i)
+    .sort((a,b) => tsMs(b.vyrizeno || b.vytvoreno) - tsMs(a.vyrizeno || a.vytvoreno));
+  const DONE_N = 20;
   const sec = (t, list, act, empty) => `<h3>${t}</h3>${list.length ? list.map(r => reqHTML(r, act(r))).join("") : `<p class="empty-s">${empty}</p>`}`;
   vymBody.innerHTML = `<h2 id="vymTitle">Výměny služeb</h2>
     ${SELF ? `<p class="sub">Přihlášen jako ${esc(SELF)}</p>` : `<p class="note-id">Účet se nepodařilo spárovat se strážníkem. Výměny fungují s e-mailem ve tvaru prijmeni.cislo@… a se služebními čísly nahranými v importu.</p>`}
@@ -2978,7 +2981,8 @@ function renderVym(){
     ${sec("Nabídky kolegů", offers, () => `<button class="btn" data-act="take">Vzít službu</button><button class="btn sec" data-act="hide">Nemám zájem</button>`, hidden.length ? "Žádné další nabídky." : "Žádné otevřené nabídky.")}
     ${hidden.length ? `<details class="hid"><summary>Skryté nabídky (${hidden.length})</summary>${hidden.map(r => reqHTML(r, `<button class="btn" data-act="take">Vzít službu</button><button class="btn sec" data-act="unhide">Znovu zobrazit</button>`)).join("")}</details>` : ""}
     ${sec("Moje žádosti", mine, r => r.stav === "ceka" && r.souhlas && r.odCislo === SELF_NO ? `<button class="btn btn-ok" data-act="pick">Vybrat – ${esc(surname(r.za.jmeno))}</button><button class="btn sec" data-act="cancel">Zrušit žádost</button>` : r.stav === "navrh" ? `<span class="pz">Čeká, až si ${esc(surname(r.od.jmeno))} vybere z tvých návrhů.</span>` : `${r.typ === "presun" || r.typ === "volno" ? `<span class="pz">Čeká na schválení správcem.</span>` : ""}<button class="btn sec" data-act="cancel">Zrušit žádost</button>`, "Nemáš žádné otevřené žádosti.")}
-    ${sec(`Vyřízené – ${MONTHS[MONTH]}`, done, r => r.stav === "prijato" && isAdminUI() ? `<button class="btn sec btn-danger" data-act="revoke">${r.typ === "volno" ? "Zrušit volno" : "Zrušit výměnu"}</button>` : "", "Zatím žádné.")}`;
+    ${sec("Vyřízené", done.slice(0, DONE_N), r => r.stav === "prijato" && isAdminUI() ? `<button class="btn sec btn-danger" data-act="revoke">${r.typ === "volno" ? "Zrušit volno" : "Zrušit výměnu"}</button>` : "", "Zatím žádné.")}
+    ${done.length > DONE_N ? `<details class="hid"><summary>Starší (${done.length - DONE_N})</summary>${done.slice(DONE_N).map(r => reqHTML(r, r.stav === "prijato" && isAdminUI() ? `<button class="btn sec btn-danger" data-act="revoke">${r.typ === "volno" ? "Zrušit volno" : "Zrušit výměnu"}</button>` : "")).join("")}</details>` : ""}`;
 }
 function openVym(){ vym.hidden = false; vym.scrollTop = 0; renderVym(); document.getElementById("vymClose").focus(); }
 function closeVym(){ vym.hidden = true; }
@@ -3062,7 +3066,7 @@ function swapDesc(r, za){
 async function reqAction(e){
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const box = b.closest(".req"), id = box.dataset.id, msg = box.querySelector(".msg");
-  const r = [...PENDING, ...SWAPS_MONTH].find(x => x.id === id); if (!r) return;
+  const r = [...PENDING, ...SWAPS_MONTH, ...MY_ODA, ...MY_ZAA, ...(ADM_LOG || [])].find(x => x.id === id); if (!r) return;
   const ref = db.collection(SWAP_COL).doc(id), act = b.dataset.act;
   if (act === "propose"){ PROP = (PROP && PROP.id === id) ? null : {id, picks:[]}; renderVym(); return; }
   if (act === "propcancel"){ PROP = null; renderVym(); return; }
@@ -3535,8 +3539,8 @@ function startSwaps(){
   if (SELF_NO){
     const col = db.collection(SWAP_COL);
     unsubMine = [
-      col.where("odCislo", "==", SELF_NO).where("stav", "==", "prijato").onSnapshot(s => { MY_OD = s.docs.map(d => ({id:d.id, ...d.data()})); renderVym(); }, () => {}),
-      col.where("zaCislo", "==", SELF_NO).where("stav", "==", "prijato").onSnapshot(s => { MY_ZA = s.docs.map(d => ({id:d.id, ...d.data()})); renderVym(); }, () => {})
+      col.where("odCislo", "==", SELF_NO).onSnapshot(s => { MY_ODA = s.docs.map(d => ({id:d.id, ...d.data()})); MY_OD = MY_ODA.filter(r => r.stav === "prijato"); renderVym(); }, () => {}),
+      col.where("zaCislo", "==", SELF_NO).onSnapshot(s => { MY_ZAA = s.docs.map(d => ({id:d.id, ...d.data()})); MY_ZA = MY_ZAA.filter(r => r.stav === "prijato"); renderVym(); }, () => {})
     ];
   }
   unsubPending = db.collection(SWAP_COL).where("stav", "in", ["ceka", "navrh"]).onSnapshot(s => {
@@ -3549,7 +3553,7 @@ function watchMonthSwaps(id){ /* výměny se sledují po měsících ve watchMon
 function stopSwaps(){
   if (unsubPending){ unsubPending(); unsubPending = null; }
   if (unsubSwaps){ unsubSwaps(); unsubSwaps = null; }
-  unsubMine.forEach(u => u()); unsubMine = []; MY_OD = []; MY_ZA = [];
+  unsubMine.forEach(u => u()); unsubMine = []; MY_OD = []; MY_ZA = []; MY_ODA = []; MY_ZAA = [];
   PENDING = []; SWAPS_MONTH = []; updateBadge();
 }
 
@@ -4105,8 +4109,9 @@ function admProxyHTML(r){
   return `${acc}<button class="btn sec btn-danger" data-act="proxycancel">Zrušit žádost</button>`;
 }
 function admLogHTML(){
-  const list = SWAPS_MONTH.slice().sort((a,b) => tsMs(b.vyrizeno || b.vytvoreno) - tsMs(a.vyrizeno || a.vytvoreno));
-  return `<h3>Všechny změny – ${MONTHS[MONTH]}</h3>${list.length
+  // nejnovější změny bez ohledu na měsíc (posledních 100 podle vytvoření)
+  const list = (ADM_LOG || SWAPS_MONTH).slice().sort((a,b) => tsMs(b.vyrizeno || b.vytvoreno) - tsMs(a.vyrizeno || a.vytvoreno));
+  return `<h3>Všechny změny – nejnovější</h3>${list.length
     ? list.map(r => reqCard(r, r.stav === "ceka" && r.za && r.za.jmeno && (r.typ === "vymena" || r.typ === "prevzeti") ? admProxyHTML(r) : r.stav === "prijato" ? `<button class="btn sec btn-danger" data-act="revoke">${r.typ === "volno" ? "Zrušit volno" : r.typ === "uprava" ? "Vrátit úpravu" : r.typ === "presun" ? "Zrušit přesun" : "Zrušit výměnu"}</button>` : "")).join("")
     : `<p class="empty-s">Zatím žádné změny.</p>`}`;
 }
@@ -4117,11 +4122,15 @@ function openAdm(){
     ONLINE = {}; s.docs.forEach(d => { ONLINE[d.id] = d.data(); });
     if (ADM && !adm.hidden) renderAdm();
   }, () => {});
+  if (!unsubLog) unsubLog = db.collection(SWAP_COL).orderBy("vytvoreno", "desc").limit(100).onSnapshot(s => {
+    ADM_LOG = s.docs.map(d => ({id:d.id, ...d.data()}));
+    if (ADM && !adm.hidden) renderAdm();
+  }, () => {});
   setMenu(false);
   adm.hidden = false; adm.scrollTop = 0; renderAdm();
   document.getElementById("admClose").focus();
 }
-function closeAdm(){ adm.hidden = true; ADM = null; if (unsubOnline){ unsubOnline(); unsubOnline = null; } }
+function closeAdm(){ adm.hidden = true; ADM = null; if (unsubOnline){ unsubOnline(); unsubOnline = null; } if (unsubLog){ unsubLog(); unsubLog = null; ADM_LOG = null; } }
 setInterval(() => { if (ADM && !adm.hidden && ADM.tab === "uziv") renderAdm(); }, 30e3);
 document.getElementById("admClose").addEventListener("click", closeAdm);
 admBody.addEventListener("click", e => { if (e.target.closest("button[data-act]")) reqAction(e); else reqGo(e, true); });
