@@ -840,7 +840,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.33</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.34</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -895,7 +895,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.33</span>
+      <span class="ver" id="verDiag">v6.34</span>
     </div>
   </div>
 </header>
@@ -1030,8 +1030,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.33"></script>
-<script src="sluzby-chat.js?v=6.33"></script>
+<script src="sluzby-core.js?v=6.34"></script>
+<script src="sluzby-chat.js?v=6.34"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1718,7 +1718,7 @@ function monthChanged(ms){
   if (ms.mid === ACTIVE){
     if (!cal.hidden) fillCal();
     renderVym();
-    if (typeof ADM !== "undefined" && ADM && !adm.hidden) renderAdm();
+    if (typeof ADM !== "undefined" && ADM && !adm.hidden) admSoftRefresh();
   }
   runPending(wasEmpty);
 }
@@ -4113,7 +4113,7 @@ function renderAdm(){
     <input type="text" id="admPozn" maxlength="140" value="${esc(ADM.pozn)}">
     <div class="checks">${checksHTML(checks)}</div>
     <div class="btns"><button type="button" class="btn" id="admSave" ${ready ? "" : "disabled"}>Uložit změnu</button></div>
-    ${admLogHTML()}`;
+    <div id="admLog">${admLogHTML()}</div>`;
 }
 function admMoveEditHTML(id, opt){
   const name = ADM.from;
@@ -4158,6 +4158,13 @@ function admProxyHTML(r){
     : `<button class="btn btn-ok" data-act="proxy">Přijmout za ${kdo}</button>`;
   return `${acc}<button class="btn sec btn-danger" data-act="proxycancel">Zrušit žádost</button>`;
 }
+// obnova administrace bez rušení rozdělané změny (otevřený výběr, klepnutí na Uložit, psaní poznámky)
+function admSoftRefresh(){
+  if (ADM.tab === "uziv" || !ADM.from){ renderAdm(); return; }
+  const tabs = admBody.querySelector('[role="tablist"]');
+  if (tabs) tabs.outerHTML = admTabsHTML();
+  const lg = document.getElementById("admLog"); if (lg) lg.innerHTML = admLogHTML();
+}
 function admLogHTML(){
   // nejnovější změny bez ohledu na měsíc (posledních 100 podle vytvoření)
   const list = (ADM_LOG || SWAPS_MONTH).slice().sort((a,b) => tsMs(b.vyrizeno || b.vytvoreno) - tsMs(a.vyrizeno || a.vytvoreno));
@@ -4170,11 +4177,13 @@ function openAdm(){
   ADM = {tab:"zmeny", typ:"prevzeti", from:"", fromShift:null, to:"", toShift:null, pozn:"", day:null, codes:[], st:{}, mvDay:null, mvKod:null, multi:false, days:[]};
   if (!unsubOnline) unsubOnline = db.collection(ONLINE_COL).onSnapshot(s => {
     ONLINE = {}; s.docs.forEach(d => { ONLINE[d.id] = d.data(); });
-    if (ADM && !adm.hidden) renderAdm();
+    // přítomnost se mění každou chvíli – formulář změn nepřekreslovat, jen počet online na záložce
+    if (ADM && !adm.hidden) admSoftRefresh();
   }, () => {});
   if (!unsubLog) unsubLog = db.collection(SWAP_COL).orderBy("vytvoreno", "desc").limit(100).onSnapshot(s => {
     ADM_LOG = s.docs.map(d => ({id:d.id, ...d.data()}));
-    if (ADM && !adm.hidden) renderAdm();
+    // jen přehled změn – formulář nepřekreslovat (zavřel by rozbalený výběr a ztratil klepnutí na Uložit)
+    const lg = document.getElementById("admLog"); if (lg && ADM && !adm.hidden && ADM.tab !== "uziv") lg.innerHTML = admLogHTML();
   }, () => {});
   setMenu(false);
   adm.hidden = false; adm.scrollTop = 0; renderAdm();
