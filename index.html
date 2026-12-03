@@ -581,6 +581,11 @@ button.cal-day{cursor:pointer}
 .ask .btns{display:flex;gap:10px;margin-top:16px}
 .ask .btns .btn{flex:1}
 .vym{z-index:38}.vym .full-close{z-index:39}
+/* spodní lišta zůstává vidět i nad Výměnami a nad seznamem chatů */
+:root.bar-over .top{position:fixed;left:0;right:0;bottom:0;z-index:70}
+:root.bar-over #vym,:root.bar-over .ch-root{bottom:var(--barh,64px)}
+:root.bar-over #vym .full-close,:root.bar-over .ch-root .ch-list > .ch-h .ch-x{bottom:calc(var(--barh,64px) + 14px)!important}
+
 /* celý plán měsíce (dlouhé podržení názvu měsíce) */
 .mplan{position:fixed;inset:0;z-index:44;display:flex;flex-direction:column;background:var(--paper);padding:calc(env(safe-area-inset-top,0px) + 8px) 0 0;animation:fullIn .16s ease-out}
 .mplan[hidden]{display:none}
@@ -840,7 +845,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.34</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.35</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -895,7 +900,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.34</span>
+      <span class="ver" id="verDiag">v6.35</span>
     </div>
   </div>
 </header>
@@ -1030,8 +1035,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.34"></script>
-<script src="sluzby-chat.js?v=6.34"></script>
+<script src="sluzby-core.js?v=6.35"></script>
+<script src="sluzby-chat.js?v=6.35"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1813,6 +1818,27 @@ function chatStart(){
   SluzbyChat.mountMe(document.getElementById("menuAv"));
 }
 document.getElementById("btnChat").addEventListener("click", () => { if (window.SluzbyChat) SluzbyChat.open(); });
+/* spodní lišta nad Výměnami a seznamem chatů: lišta zůstane vidět, okna končí nad ní;
+   klepnutí do lišty nejdřív zavře, co je otevřené (kromě tlačítka toho, co už je otevřené) */
+const BAR = document.querySelector(".top");
+function barSync(){
+  const vymO = !document.getElementById("vym").hidden, ch = document.getElementById("chRoot");
+  const chO = !!(ch && !ch.hidden && !ch.classList.contains("desk") && !ch.classList.contains("in-thread"));
+  const other = document.querySelector(".full:not([hidden]):not(#vym), .mplan:not([hidden]), .pk-ov, .ch-view, .ch-root.in-thread:not([hidden])");
+  const on = (vymO || chO) && !other;
+  if (on) document.documentElement.style.setProperty("--barh", BAR.offsetHeight + "px");
+  document.documentElement.classList.toggle("bar-over", on);
+}
+let barQ = false;
+new MutationObserver(() => { if (barQ) return; barQ = true; requestAnimationFrame(() => { barQ = false; barSync(); }); }).observe(document.body, {subtree:true, attributes:true, attributeFilter:["hidden", "class"], childList:true});
+BAR.addEventListener("click", e => {
+  if (!document.documentElement.classList.contains("bar-over")) return;
+  const b = e.target.closest("button"); if (!b || b.id === "btnMenu" || b.closest("#menu")) return;
+  const vymO = !document.getElementById("vym").hidden, ch = document.getElementById("chRoot"), chO = ch && !ch.hidden;
+  if (vymO && b.id !== "btnSwap") document.getElementById("vymClose").click();
+  if (chO && b.id !== "btnChat" && window.SluzbyChat) SluzbyChat.close();
+  if ((b.id === "btnSwap" && vymO) || (b.id === "btnChat" && chO)) e.stopImmediatePropagation();
+}, true);
 document.getElementById("ui2Chk").addEventListener("change", e => { try { localStorage.setItem("ui2pref", e.target.checked ? "1" : "0"); } catch (er){} ui2Set(e.target.checked && !!SELF_NO); });
 function stop(){
   if (window.SluzbyChat) SluzbyChat.stop();
