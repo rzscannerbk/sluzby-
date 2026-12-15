@@ -724,6 +724,10 @@ button.cal-day{cursor:pointer}
 .ui3g{display:none}
 :root.ui3 .full .card .ui3g{display:block;position:absolute;top:9px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:currentColor;opacity:.25}
 :root.ui3 .f-bar button{border:0;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+/* bez křížku: zavírá se stažením dolů nebo swipem od levého okraje (na dotykovém displeji) */
+@media (pointer:coarse){:root.ui3 .full-close,:root.ui3 .ch-root:not(.desk) .ch-list > .ch-h .ch-x{opacity:0!important;pointer-events:none!important}}
+:root.ui3 .ui3-pull{transition:none!important;animation:none!important}
+:root.ui3 .ui3-back{transition:transform .22s ease-out!important}
 :root.ui3 .full-close{box-shadow:0 6px 18px rgba(0,0,0,.35)}
 /* ===== nový vzhled (výchozí, přepínač v menu): html.ui2 ===== */
 .top .bl,.top .i2{display:none}
@@ -866,7 +870,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");if(localStorage.getItem("ui3")==="1")document.documentElement.classList.add("ui3");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.39</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");if(localStorage.getItem("ui3")==="1")document.documentElement.classList.add("ui3");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.40</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -922,7 +926,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.39</span>
+      <span class="ver" id="verDiag">v6.40</span>
     </div>
   </div>
 </header>
@@ -1057,8 +1061,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.39"></script>
-<script src="sluzby-chat.js?v=6.39"></script>
+<script src="sluzby-core.js?v=6.40"></script>
+<script src="sluzby-chat.js?v=6.40"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1325,6 +1329,48 @@ function novinky(){
   };
   document.addEventListener("touchend", end, {passive:false});
   document.addEventListener("touchcancel", end, {passive:false});
+})();
+/* okna bez rámečků: stažení okna dolů = zavřít (jako ✕) */
+(function(){
+  const NO = "input, textarea, select, button, .snote p, .f-bar, .hl-cmp, #volGrid, .cal-grid, .mplan, [data-nopull]";
+  let st = null;
+  document.addEventListener("touchstart", e => {
+    st = null;
+    const r = document.documentElement;
+    if (!r.classList.contains("ui3") || e.touches.length !== 1) return;
+    const t = e.touches[0]; if (t.clientX <= 22) return; // levý okraj patří swipu
+    const box = e.target.closest && e.target.closest(".full"); if (!box || box.hidden || box.classList.contains("mplan")) return;
+    if (e.target.closest(NO)) return;
+    if (box.scrollTop > 2) return;
+    const b = box.querySelector(":scope > .full-close"); if (!b) return;
+    const inner = box.querySelector(":scope > .sheet, :scope > .cal-sheet, :scope > #fullBody") || box;
+    st = {x:t.clientX, y:t.clientY, box, b, inner, on:false, dy:0};
+  }, {passive:true});
+  document.addEventListener("touchmove", e => {
+    if (!st) return;
+    const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (!st.on){
+      if (dy < -6 || Math.abs(dx) > 14){ st = null; return; }
+      if (dy < 10 || st.box.scrollTop > 2) return;
+      st.on = true; st.inner.classList.add("ui3-pull");
+    }
+    e.preventDefault();
+    st.dy = Math.max(0, dy - 10);
+    st.inner.style.transform = `translateY(${st.dy}px)`;
+  }, {passive:false});
+  const end = () => {
+    if (!st) return;
+    const {inner, b, dy, on} = st; st = null; if (!on) return;
+    inner.classList.remove("ui3-pull"); inner.classList.add("ui3-back");
+    if (dy > Math.min(140, innerHeight * .18)){
+      inner.style.transform = `translateY(${innerHeight}px)`;
+      setTimeout(() => { b.click(); inner.classList.remove("ui3-back"); inner.style.transform = ""; }, 200);
+    } else {
+      inner.style.transform = "";
+      setTimeout(() => inner.classList.remove("ui3-back"), 240);
+    }
+  };
+  document.addEventListener("touchend", end); document.addEventListener("touchcancel", end);
 })();
 function ui2Apply(){
   const allow = !!SELF_NO, row = document.getElementById("ui2Row");
