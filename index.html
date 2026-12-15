@@ -704,6 +704,23 @@ button.cal-day{cursor:pointer}
 .note-id{font-size:14px;color:var(--ink2);margin-top:12px}
 </style>
 <style>
+/* ===== okna bez rámečků (styl DD Boskovice, přepínač v menu): html.ui2.ui3 ===== */
+:root.ui3{--fill:color-mix(in srgb, var(--ink) 9%, transparent)}
+:root.ui3 .full{background:rgba(8,10,18,.55);padding:calc(env(safe-area-inset-top,0px) + 34px) 0 0}
+:root.ui3 .sheet,:root.ui3 .cal-sheet{border:0;border-radius:24px 24px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.3);padding-top:26px;position:relative;animation:ui3In .22s ease-out}
+:root.ui3 .sheet::before,:root.ui3 .cal-sheet::before{content:"";position:absolute;top:9px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:color-mix(in srgb, var(--ink) 25%, transparent)}
+@keyframes ui3In{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}
+:root.ui3 .menu{border:0;border-radius:20px;box-shadow:0 12px 34px rgba(0,0,0,.35)}
+:root.ui3 .req,:root.ui3 .bal,:root.ui3 .sub-box,:root.ui3 .abs-pick{border:0;background:var(--fill);border-radius:16px}
+:root.ui3 .req .st{border-color:transparent}:root.ui3 .req .st:not([class*="st-"]){background:var(--fill)}
+:root.ui3 .req.pending{background:color-mix(in srgb, #F2D24A 16%, transparent)}
+:root.ui3 .bal-sum div{background:var(--fill);border-radius:14px}
+:root.ui3 .btn{border:0;border-radius:12px}
+:root.ui3 .btn.sec,:root.ui3 .acode,:root.ui3 .vol-nav button,:root.ui3 .ics-btn,:root.ui3 .ukp .bb button,:root.ui3 .btn-out{border:0;background:var(--fill);color:var(--ink)}
+:root.ui3 .btn.sec.btn-danger{background:color-mix(in srgb, #D04848 16%, transparent);color:#E06060}
+:root.ui3 .sheet select,:root.ui3 .sheet input[type=text],:root.ui3 .menu select,:root.ui3 .note-ed textarea,:root.ui3 .snote-ed textarea,:root.ui3 .sn-times input,:root.ui3 .bottom select{border:0;background:var(--fill)}
+:root.ui3 .vol-pick{border:0;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+:root.ui3 .full-close{box-shadow:0 6px 18px rgba(0,0,0,.35)}
 /* ===== nový vzhled (výchozí, přepínač v menu): html.ui2 ===== */
 .top .bl,.top .i2{display:none}
 :root.ui2{--now:#1E63C6;--pink:#E7A6C0}
@@ -845,7 +862,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.37</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");if(localStorage.getItem("ui3")==="1")document.documentElement.classList.add("ui3");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.38</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -895,12 +912,13 @@ button.cal-day{cursor:pointer}
     <div class="push" id="ui2Row" hidden>
       <label class="chk" style="margin-top:0"><input type="checkbox" id="ui2Chk"> Nový vzhled</label>
       <p class="pinfo" style="margin:4px 0 0">Vypnutím se vrátíš k původnímu vzhledu.</p>
+      <label class="chk" id="ui3Row"><input type="checkbox" id="ui3Chk"> Okna bez rámečků (styl DD)</label>
     </div>
     <button class="btn-admin" id="admBtn" type="button" hidden>Administrace služeb</button>
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.37</span>
+      <span class="ver" id="verDiag">v6.38</span>
     </div>
   </div>
 </header>
@@ -1035,8 +1053,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.37"></script>
-<script src="sluzby-chat.js?v=6.37"></script>
+<script src="sluzby-core.js?v=6.38"></script>
+<script src="sluzby-chat.js?v=6.38"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1220,6 +1238,10 @@ function ui2Set(on){
   const r = document.documentElement, was = r.classList.contains("ui2");
   r.classList.toggle("ui2", on);
   try { localStorage.setItem("ui2", on ? "1" : "0"); } catch (e){}
+  let u3 = false; try { u3 = localStorage.getItem("ui3") === "1"; } catch (e){}
+  r.classList.toggle("ui3", on && u3);
+  const k3 = document.getElementById("ui3Chk"); if (k3) k3.checked = u3;
+  const r3 = document.getElementById("ui3Row"); if (r3) r3.hidden = !on;
   ui2Palette(on);
   const ck = document.getElementById("ui2Chk"); if (ck) ck.checked = on;
   if (was !== on && GROUPS.length) render();
@@ -1841,6 +1863,7 @@ BAR.addEventListener("click", e => {
   if (chO && b.id !== "btnChat" && window.SluzbyChat) SluzbyChat.close();
   if ((b.id === "btnSwap" && vymO) || (b.id === "btnChat" && chO)) e.stopImmediatePropagation();
 }, true);
+document.getElementById("ui3Chk").addEventListener("change", e => { try { localStorage.setItem("ui3", e.target.checked ? "1" : "0"); } catch (er){} document.documentElement.classList.toggle("ui3", e.target.checked && UI2()); });
 document.getElementById("ui2Chk").addEventListener("change", e => { try { localStorage.setItem("ui2pref", e.target.checked ? "1" : "0"); } catch (er){} ui2Set(e.target.checked && !!SELF_NO); });
 function stop(){
   if (window.SluzbyChat) SluzbyChat.stop();
