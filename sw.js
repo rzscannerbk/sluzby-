@@ -55,16 +55,16 @@ try {
 
 
 // Při každé změně souborů zvyš verzi, aby se stará cache smazala.
-const VERSION = "sluzby-v212";
+const VERSION = "sluzby-v213";
 const LIB_CACHE = "sluzby-knihovny";
 const CORE = [
   "./",
   "./index.html",
   "./desktop.html",
   "./sluzby-core.js",
-  "./sluzby-core.js?v=6.40",
+  "./sluzby-core.js?v=6.41",
   "./sluzby-chat.js",
-  "./sluzby-chat.js?v=6.40",
+  "./sluzby-chat.js?v=6.41",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icon-192.png",
@@ -79,7 +79,8 @@ const LIB_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com
 
 self.addEventListener("install", e => {
   // každý soubor zvlášť – chybějící soubor nesmí zablokovat instalaci nové verze
-  e.waitUntil(caches.open(VERSION).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  // cache:"reload" – nebrat soubory z HTTP cache prohlížeče (GitHub Pages ji drží až 10 minut)
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(CORE.map(u => c.add(new Request(u, {cache:"reload"})).catch(() => {})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
@@ -108,7 +109,8 @@ self.addEventListener("fetch", e => {
   // (data z Firestore sem nepatří – ta si offline ukládá Firestore sám)
   if (url.origin === self.location.origin){
     e.respondWith(
-      fetch(req).then(res => {
+      // no-cache: vždy se zeptat serveru, jestli není novější verze (jinak by HTTP cache vracela starou až 10 minut)
+      fetch(req.mode === "navigate" ? new Request(req.url, {cache:"no-cache", credentials:"include"}) : new Request(req, {cache:"no-cache"})).then(res => {
         if (res.ok){ const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); }
         return res;
       }).catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()))
