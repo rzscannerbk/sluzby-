@@ -804,6 +804,14 @@ button.cal-day{cursor:pointer}
 :root.ui2 .tile{border:0;border-radius:12px;transition:transform .2s,background-color .2s,opacity .2s}
 :root.ui2 .tile.we{box-shadow:none}
 :root.ui2 .tile.we:not(.my-d):not(.my-n):not(.my-dn){background:transparent;border:1.5px solid var(--line)}
+/* pravá timeline: víkend červený rámeček, svátek zelený (i u dnů se službou) */
+.tile.we{box-shadow:inset 0 0 0 2.5px #E05353}
+.tile.hol{box-shadow:inset 0 0 0 2.5px #2E9E5B}
+:root.ui2 .tile.we:not(.my-d):not(.my-n):not(.my-dn){border:0}
+:root.ui2 .tile.we{box-shadow:inset 0 0 0 2.5px #E05353}
+:root.ui2 .tile.hol{box-shadow:inset 0 0 0 2.5px #2E9E5B}
+:root.ui2 .tile.today.we{box-shadow:0 0 0 2.5px var(--ink),inset 0 0 0 2.5px #E05353}
+:root.ui2 .tile.today.hol{box-shadow:0 0 0 2.5px var(--ink),inset 0 0 0 2.5px #2E9E5B}
 :root.ui2 .tile.past{opacity:.42}
 :root.ui2 .tile.today{outline:0;box-shadow:0 0 0 2.5px var(--ink)}
 :root.ui2 .tile.today::after{content:"";position:absolute;bottom:5px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%;background:currentColor}
@@ -878,7 +886,7 @@ button.cal-day{cursor:pointer}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");if(localStorage.getItem("ui3")==="1")document.documentElement.classList.add("ui3");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.43</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
+<script>try{if(localStorage.getItem("ui2")==="1"){document.documentElement.classList.add("ui2");if(localStorage.getItem("ui3")==="1")document.documentElement.classList.add("ui3");document.write('<div id="ui2splash" class="u2-splash"><div class="ic"><svg viewBox="0 0 24 24" width="88" height="88" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="15" rx="3"/><path d="M3.5 10h17"/><path d="M4 9.6V8.5a3 3 0 0 1 3-3h5v4.1z" fill="#F2D24A" stroke="none"/><path d="M12 5.5h5a3 3 0 0 1 3 3v1.1h-8z" fill="#8F84E0" stroke="none"/><path d="M8 3.5v4M16 3.5v4M8 14h3M8 17h6"/></svg></div><b>Služby MP Blansko</b><div class="ld"><i></i></div><span class="u2v">v6.44</span></div>');setTimeout(function(){var e=document.getElementById("ui2splash");if(e){e.classList.add("out");setTimeout(function(){e.remove()},350)}},5000);}}catch(e){}</script>
 <div class="gate" id="gate" hidden>
   <form id="loginForm" novalidate>
     <h1>Služby MP Blansko</h1>
@@ -934,7 +942,7 @@ button.cal-day{cursor:pointer}
     <div class="mrow">
       <button class="btn-out" id="logout" type="button">Odhlásit</button>
       <span class="mname"><span class="ch-me-av" id="menuAv"></span><span id="menuName"></span></span>
-      <span class="ver" id="verDiag">v6.43</span>
+      <span class="ver" id="verDiag">v6.44</span>
     </div>
   </div>
 </header>
@@ -1069,8 +1077,8 @@ button.cal-day{cursor:pointer}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="sluzby-core.js?v=6.43"></script>
-<script src="sluzby-chat.js?v=6.43"></script>
+<script src="sluzby-core.js?v=6.44"></script>
+<script src="sluzby-chat.js?v=6.44"></script>
 <script>
 // pojistka: kdyby se načetlo starší jádro bez přítomnosti uživatelů, stránka se nesmí zaseknout
 if (typeof PRES_CSS === "undefined") window.PRES_CSS = "";
@@ -1530,6 +1538,7 @@ function render(){
     const end = new Date(d); end.setDate(end.getDate()+1); end.setHours(8,0,0,0);
     const cls = ["tile"];
     if (wd === 0 || wd === 6) cls.push("we");
+    if (svatek(d)) cls.push("hol"); // svátek – zelený rámeček (má přednost před víkendem)
     if (g.prev) cls.push("prev");
     if (now >= end) cls.push("past");
     if (d.getTime() === today.getTime()) cls.push("today");
