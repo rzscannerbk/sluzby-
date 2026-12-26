@@ -55,16 +55,16 @@ try {
 
 
 // Při každé změně souborů zvyš verzi, aby se stará cache smazala.
-const VERSION = "sluzby-v220";
+const VERSION = "sluzby-v221";
 const LIB_CACHE = "sluzby-knihovny";
 const CORE = [
   "./",
   "./index.html",
   "./desktop.html",
   "./sluzby-core.js",
-  "./sluzby-core.js?v=6.48",
+  "./sluzby-core.js?v=6.49",
   "./sluzby-chat.js",
-  "./sluzby-chat.js?v=6.48",
+  "./sluzby-chat.js?v=6.49",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./icon-192.png",

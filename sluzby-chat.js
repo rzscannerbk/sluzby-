@@ -73,7 +73,7 @@ function visibleThreads(){
   if (S.vsichni) out.push(["vsichni", S.vsichni]);
   return out;
 }
-function badgeCount(){ return visibleThreads().reduce((s, [, t]) => s + (isMuted(t) ? 0 : unreadOf(t)), 0) + pkTurnCount() + (PK_ON() ? ldoTurnCount() + hgTurnCount("px") + hgTurnCount("sh") : 0); }
+function badgeCount(){ return visibleThreads().reduce((s, [, t]) => s + (isMuted(t) ? 0 : unreadOf(t)), 0) + pkTurnCount() + (PK_ON() ? ldoTurnCount() + hgTurnCount("px") + hgTurnCount("sh") + hgTurnCount("sd") : 0); }
 function titleOf(id, t){
   if (id === "vsichni") return "Zpráva všem";
   if (!t && id.startsWith("dm_")) return nameOf(id.split("_").slice(1).find(c => c !== String(O.me)));
@@ -716,7 +716,8 @@ function hraBeat(force){
     : S.pkId && S.pkId !== "ai" && $("pkOv") ? "pisk:" + S.pkId
     : S.ld && S.ld.online && $("ldOv") ? "lode:" + S.ld.online
     : S.px && S.px.online && $("pxOv") ? "pex:" + S.px.online
-    : S.sh && S.sh.online && $("shOv") ? "sach:" + S.sh.online : null;
+    : S.sh && S.sh.online && $("shOv") ? "sach:" + S.sh.online
+    : S.sd && S.sd.id && $("sdOv") ? "sud:" + S.sd.id : null;
   if (!force && k === S.hraKey && (!k || Date.now() - (S.hraKeyAt || 0) < 12e3)) return;
   S.hraKey = k; S.hraKeyAt = Date.now();
   O.db.collection("chatOnline").doc(String(O.me)).set({hra:k, hraAt:FV().serverTimestamp()}, {merge:true}).catch(() => {});
@@ -788,11 +789,11 @@ function startLive(){
     ldoOnUpdate();
     if (S.pending && S.pending.startsWith("lode:") && G[S.pending.slice(5)]){ const p = S.pending; S.pending = null; CH.openThread(p); }
   }, e => { console.warn("chat: lodě", e); }));
-  if (PK_ON()) ["px", "sh"].forEach(k => S.liveUnsubs.push(O.db.collection(HG[k].col).where("hraci", "array-contains", String(O.me)).onSnapshot(s => {
+  if (PK_ON()) ["px", "sh", "sd"].forEach(k => S.liveUnsubs.push(O.db.collection(HG[k].col).where("hraci", "array-contains", String(O.me)).onSnapshot(s => {
     const G = {}; s.docs.forEach(d => { G[d.id] = d.data({serverTimestamps:"estimate"}); }); S[HG[k].key] = G;
     updBadge();
     if (S.open){ if (S.view === "list" || S.two) renderList(); if (S.tid) renderMsgs(false); }
-    if (k === "px") pxOnUpdate(); else if (S.sh && S.sh.online){ S.shBusy = false; shRender(); }
+    if (k === "px") pxOnUpdate(); else if (k === "sd") sdOnUpdate(); else if (S.sh && S.sh.online){ S.shBusy = false; shRender(); }
     const pf = HG[k].pref; if (S.pending && S.pending.startsWith(pf) && G[S.pending.slice(pf.length)]){ const p = S.pending; S.pending = null; CH.openThread(p); }
   }, e => { console.warn("chat: " + HG[k].col, e); })));
   S.liveUnsubs.push(O.db.collection("poznamky").doc(String(O.me)).onSnapshot(s => {
@@ -890,9 +891,9 @@ CH.close = function(){
 CH.openThread = function(tid){
   if (!S) return;
   // hra z notifikace: zavřít jinou otevřenou hru, otevřít vlákno a nad ním hru (dokud se hry nenačtou, počkat)
-  const closeGames = () => { if ($("pkOv")) pkClose(); if ($("ldOv")) ldClose(); if ($("pxOv")) pxClose(); if ($("shOv")) shClose(); };
+  const closeGames = () => { if ($("pkOv")) pkClose(); if ($("ldOv")) ldClose(); if ($("pxOv")) pxClose(); if ($("shOv")) shClose(); if ($("sdOv")) sdClose(); };
   if (tid && tid.startsWith("hra:")){ const id = tid.slice(4), g = S.games[id]; if (!LIVE || !g){ S.pending = tid; return; } closeGames(); CH.openThread(g.vlakno || "vsichni"); pkOpen(id); return; }
-  for (const k of ["px", "sh"]){ const pf = HG[k].pref; if (tid && tid.startsWith(pf)){ const id = tid.slice(pf.length), g = hgGames(k)[id]; if (!LIVE || !g){ S.pending = tid; return; } closeGames(); CH.openThread(g.vlakno || "vsichni"); (k === "px" ? pxOpen : shOpen)(id); return; } }
+  for (const k of ["px", "sh", "sd"]){ const pf = HG[k].pref; if (tid && tid.startsWith(pf)){ const id = tid.slice(pf.length), g = hgGames(k)[id]; if (!LIVE || !g){ S.pending = tid; return; } closeGames(); CH.openThread(g.vlakno || "vsichni"); HG_OPEN[k](id); return; } }
   if (tid && tid.startsWith("lode:")){ const id = tid.slice(5); const g = (S.lodeG || {})[id]; if (!LIVE || !g){ S.pending = tid; return; } closeGames(); CH.openThread(g.vlakno || "vsichni"); ldoOpen(id); return; }
   if (!LIVE || (!thread(tid) && !tid.startsWith("dm_"))){ S.pending = tid; if (LIVE) CH.open(); return; }
   if (!S.open){ S.open = true; $("chRoot").hidden = false; layout(); if (S.fit) S.fit(); }
@@ -945,9 +946,9 @@ function hCardHTML(id, t){
 }
 function renderList(){
   const el = $("chList"); if (!el || !S.open) return;
-  const sub = S.archive || S.pick || S.pickHra || S.pkView, nT = pkTurnCount() + (PK_ON() ? ldoTurnCount() + hgTurnCount("px") + hgTurnCount("sh") : 0);
+  const sub = S.archive || S.pick || S.pickHra || S.pkView, nT = pkTurnCount() + (PK_ON() ? ldoTurnCount() + hgTurnCount("px") + hgTurnCount("sh") + hgTurnCount("sd") : 0);
   const pkBtn = PK_ON() && !sub ? `<button type="button" class="pk-hub" data-chpkhub aria-label="Hry${nT ? ` – jsi na tahu (${nT})` : ""}" title="Hry">${GM_ICO(28)}${nT ? `<i>${nT}</i>` : ""}</button>` : "";
-  const head = `<div class="ch-h"><h2>${S.archive ? "Archiv hlídek" : S.pickHra ? ({ld:"Lodě", px:"Pexeso", sh:"Šachy"}[S.pickHra] || "Piškvorky") + " – výzva" : S.pkView ? "Hry" : S.pick ? "Nová zpráva" : "Chat"}</h2>${pkBtn}${sub ? `<button type="button" class="ch-sec" data-chback-list style="margin:0;border:1.5px solid currentColor;border-radius:8px;padding:5px 10px;background:transparent;font-size:14px">‹ Zpět</button>` : ""}<button type="button" class="ch-x" data-chclose aria-label="Zavřít chat">✕</button></div>`;
+  const head = `<div class="ch-h"><h2>${S.archive ? "Archiv hlídek" : S.pickHra ? ({ld:"Lodě", px:"Pexeso", sh:"Šachy", sd:"Sudoku – závod"}[S.pickHra] || "Piškvorky") + " – výzva" : S.pkView ? "Hry" : S.pick ? "Nová zpráva" : "Chat"}</h2>${pkBtn}${sub ? `<button type="button" class="ch-sec" data-chback-list style="margin:0;border:1.5px solid currentColor;border-radius:8px;padding:5px 10px;background:transparent;font-size:14px">‹ Zpět</button>` : ""}<button type="button" class="ch-x" data-chclose aria-label="Zavřít chat">✕</button></div>`;
   const test = S.set && !S.set.vsem ? `<p class="ch-test"><b>Testovací provoz</b> – chat zatím vidí jen ${testeri().map(c => esc(nameOf(c))).join(", ")}.</p>` : "";
   el.classList.toggle("ik-zone", !!(S.pkView || S.pickHra));
   if (S.pkView && !S.pickHra){
@@ -958,7 +959,7 @@ function renderList(){
   }
   if (S.pickHra){
     const list = Object.entries(officers()).filter(([n, c]) => String(c) !== String(O.me) && (S.set.vsem || testeri().includes(String(c)))).sort((a, b) => a[0].localeCompare(b[0], "cs"));
-    el.innerHTML = head + `<p class="ch-empty">Vyber kolegu – dostane výzvu do soukromých zpráv a notifikaci.</p>` + (list.length ? `<div class="ch-pick">${list.map(([n, c]) => { const t = S.pickHra, ex = t === "ld" ? ldoWith(c) : t === "px" || t === "sh" ? hgWith(t, c) : pkGameWith(c); return `<button type="button" ${t === "ld" ? "data-chlddm" : t === "px" || t === "sh" ? `data-chgdm="${t}" data-c` : "data-chpkdm"}="${esc(c)}">${avHTML(String(c), initials(n))}<span>${esc(n)}${ex ? " · rozehráno" : ""}</span></button>`; }).join("")}</div>` : `<p class="ch-empty">Zatím nikdo další nemá chat povolený.</p>`);
+    el.innerHTML = head + `<p class="ch-empty">Vyber kolegu – dostane výzvu do soukromých zpráv a notifikaci.</p>` + (list.length ? `<div class="ch-pick">${list.map(([n, c]) => { const t = S.pickHra, ex = t === "ld" ? ldoWith(c) : HG[t] ? hgWith(t, c) : pkGameWith(c); return `<button type="button" ${t === "ld" ? "data-chlddm" : HG[t] ? `data-chgdm="${t}" data-c` : "data-chpkdm"}="${esc(c)}">${avHTML(String(c), initials(n))}<span>${esc(n)}${ex ? " · rozehráno" : ""}</span></button>`; }).join("")}</div>` : `<p class="ch-empty">Zatím nikdo další nemá chat povolený.</p>`);
     return;
   }
   if (S.pick){
@@ -1123,8 +1124,8 @@ function renderMsgs(autoscroll, keepScroll){
       const show = imgs.slice(0, 4), more = imgs.length - show.length;
       pics = `<div class="ch-grid n${Math.min(imgs.length, 4)}">${show.map((x, i) => `<button type="button" data-chgal="${m.id}" data-i="${i}" aria-label="Fotka ${i + 1} z ${imgs.length}"><img src="${x.image}" alt="" loading="lazy">${i === 3 && more > 0 ? `<span class="more">+${more}</span>` : ""}</button>`).join("")}</div>`;
     }
-    const isPk = !!((m.hra || m.lode || m.pexeso || m.sachy) && !m.smazano), isPoll = !!(m.anketa && !m.smazano);
-    const body = isPoll ? (m.image && !m.smazano ? `<img class="pq-img" src="${m.image}" alt="Fotka k anketě" data-chgal="${m.id}" data-i="0" loading="lazy">` : "") + pollHTML(m) : isPk ? (m.lode ? ldoCardHTML(m.lode, m) : m.pexeso ? pxCardHTML(m.pexeso, m) : m.sachy ? shCardHTML(m.sachy, m) : pkCardHTML(m.hra, m)) : allDel ? `<span class="ch-del">${it.list.length > 1 ? "Fotky byly smazány" : "Zpráva byla smazána"}</span>` : `${m.preposlano ? `<span class="ch-fwd">${ic(ICO.fwd, 14)}Přeposláno od ${esc(m.preposlano.jmeno || "")}</span>` : ""}${m.replyTo ? `<button type="button" class="ch-q" data-chgo="${esc(m.replyTo.id)}"><b>${esc(m.replyTo.jmeno || "")}</b>${esc(m.replyTo.text || "📷 Fotka")}</button>` : ""}${pics}${m.oznameni && !m.smazano ? oznHead(m) : ""}${m.adresa && !m.smazano ? adrHTML(m.adresa) + `<span class="ozn-nad">${esc((m.oznameni && m.oznameni.druh) || "Oznámení")}</span>` : ""}${m.oznameni && !m.smazano ? oznFoot(m) : ""}${m.text && !m.smazano ? linkify(m.text) : ""}`;
+    const isPk = !!((m.hra || m.lode || m.pexeso || m.sachy || m.sudoku) && !m.smazano), isPoll = !!(m.anketa && !m.smazano);
+    const body = isPoll ? (m.image && !m.smazano ? `<img class="pq-img" src="${m.image}" alt="Fotka k anketě" data-chgal="${m.id}" data-i="0" loading="lazy">` : "") + pollHTML(m) : isPk ? (m.lode ? ldoCardHTML(m.lode, m) : m.pexeso ? pxCardHTML(m.pexeso, m) : m.sachy ? shCardHTML(m.sachy, m) : m.sudoku ? sdCardHTML(m.sudoku, m) : pkCardHTML(m.hra, m)) : allDel ? `<span class="ch-del">${it.list.length > 1 ? "Fotky byly smazány" : "Zpráva byla smazána"}</span>` : `${m.preposlano ? `<span class="ch-fwd">${ic(ICO.fwd, 14)}Přeposláno od ${esc(m.preposlano.jmeno || "")}</span>` : ""}${m.replyTo ? `<button type="button" class="ch-q" data-chgo="${esc(m.replyTo.id)}"><b>${esc(m.replyTo.jmeno || "")}</b>${esc(m.replyTo.text || "📷 Fotka")}</button>` : ""}${pics}${m.oznameni && !m.smazano ? oznHead(m) : ""}${m.adresa && !m.smazano ? adrHTML(m.adresa) + `<span class="ozn-nad">${esc((m.oznameni && m.oznameni.druh) || "Oznámení")}</span>` : ""}${m.oznameni && !m.smazano ? oznFoot(m) : ""}${m.text && !m.smazano ? linkify(m.text) : ""}`;
     html += `<div class="ch-m${mine ? " mine" : ""}${hit ? " hit" : ""}${isPk ? " pk" : ""}" data-mid="${m.id}">${group && !mine && lastFrom !== m.od ? `<span class="ch-who">${esc(m.jmeno || nameOf(m.od))}</span>` : ""}
       <div class="ch-bub">${body}<div class="ch-meta">${imgs.length > 1 ? `${imgs.length} ${imgs.length < 5 ? "fotky" : "fotek"} · ` : ""}${m.upraveno && !m.smazano ? "upraveno · " : ""}${hm(ms(lastM.at))}</div></div>${rx ? `<div class="ch-rx">${rx}</div>` : ""}${allDel ? "" : `<button type="button" class="ch-more" data-chmore="${m.id}" aria-label="Možnosti zprávy">⋯</button>`}</div>`;
     const stM = it.list.includes(lastMine) ? lastMine : (mine && it.list.some(x => x.id === S.infoMid) ? lastM : null);
@@ -1532,8 +1533,8 @@ function bind(root){
     const ldd = c("[data-chlddm]"); if (ldd){ S.pickHra = false; ldoChallenge(ldd.dataset.chlddm); return; }
     if (c("[data-chldpick]")){ S.pickHra = "ld"; S.pkView = true; renderList(); $("chList").scrollTop = 0; return; }
     const gms = c("[data-chgames]"); if (gms){ openGameSheet(gms.dataset.chgames); return; }
-    const hgo = c("[data-chhg]"); if (hgo){ const [k, id] = hgo.dataset.chhg.split(":"); (k === "px" ? pxOpen : shOpen)(id); return; }
-    const gdm = c("[data-chgdm]"); if (gdm){ S.pickHra = false; hgChallenge(gdm.dataset.chgdm, gdm.dataset.c); return; }
+    const hgo = c("[data-chhg]"); if (hgo){ const [k, id] = hgo.dataset.chhg.split(":"); HG_OPEN[k](id); return; }
+    const gdm = c("[data-chgdm]"); if (gdm){ S.pickHra = false; hgChallenge(gdm.dataset.chgdm, gdm.dataset.c, null, S.sdLv || "m"); return; }
     const gpk = c("[data-chgpick]"); if (gpk){ S.pickHra = gpk.dataset.chgpick; S.pkView = true; renderList(); $("chList").scrollTop = 0; return; }
     if (c("[data-chpxai]")){ pxOpenAI(); return; }
     const sdo = c("[data-chsd]"); if (sdo){ sdOpen(sdo.dataset.chsd); return; }
@@ -2451,11 +2452,18 @@ function openGameSheet(peer){
     <button type="button" class="ch-act" data-chg="ld"><span style="font-size:20px;width:22px;text-align:center">⚓</span><span>Lodě<small>${ld ? "rozehraná hra – otevřít" : "plocha 10×10, 5 lodí"}</small></span></button>
     <button type="button" class="ch-act" data-chg="px"><span style="font-size:20px;width:22px;text-align:center">🃏</span><span>Pexeso<small>${hgWith("px", peer) ? "rozehraná hra – otevřít" : "18 párů, kdo najde víc"}</small></span></button>
     <button type="button" class="ch-act" data-chg="sh"><span style="font-size:22px;width:22px;text-align:center;font-family:'DejaVu Sans','Segoe UI Symbol',sans-serif">♞</span><span>Šachy<small>${hgWith("sh", peer) ? "rozehraná hra – otevřít" : "klasická pravidla, vyzývající hraje bílými"}</small></span></button>
+    <button type="button" class="ch-act" data-chg="sd"><span style="width:22px;display:flex;justify-content:center">${SD_IC}</span><span>Sudoku – závod<small>${hgWith("sd", peer) ? "rozehraný závod – otevřít" : "stejné zadání, rozhoduje čas"}</small></span></button>
     <button type="button" class="ch-act" data-chg="x">${ic(ICO.close)}Zavřít</button></div>`;
   s.addEventListener("click", e => {
     if (e.target === s){ closeSheet(); return; }
-    const a = e.target.closest("[data-chg]"); if (!a) return; closeSheet();
-    if (a.dataset.chg === "pk") pkChallenge(peer); else if (a.dataset.chg === "ld") ldoChallenge(peer); else if (a.dataset.chg === "px" || a.dataset.chg === "sh") hgChallenge(a.dataset.chg, peer);
+    const a = e.target.closest("[data-chg],[data-chsdz]"); if (!a) return;
+    if (a.dataset.chg === "sd" && !hgWith("sd", peer)){
+      s.querySelector("[role=dialog]").innerHTML = `<h3>Sudoku – závod s ${esc(nameOf(peer))}</h3>${Object.entries(SD_LV).map(([k, v]) => `<button type="button" class="ch-act" data-chsdz="${k}"><span style="width:22px;display:flex;justify-content:center">${SD_IC}</span><span>${v.name}<small>${v.clues} čísel v zadání</small></span></button>`).join("")}<button type="button" class="ch-act" data-chg="x">${ic(ICO.close)}Zavřít</button>`;
+      return;
+    }
+    closeSheet();
+    if (a.dataset.chsdz){ hgChallenge("sd", peer, null, a.dataset.chsdz); return; }
+    if (a.dataset.chg === "pk") pkChallenge(peer); else if (a.dataset.chg === "ld") ldoChallenge(peer); else if (HG[a.dataset.chg]) hgChallenge(a.dataset.chg, peer);
   });
   document.body.appendChild(s);
 }
@@ -2613,31 +2621,35 @@ function shAI(s, lvl){
 /* ================= společné pro hry s kolegou (pexeso, šachy) ================= */
 const HG = {
   px:{col:"pexeso", key:"pexG", nazev:"Pexeso", ico:"🃏", msg:"pexeso", pref:"pex:"},
-  sh:{col:"sachy", key:"sachG", nazev:"Šachy", ico:"♞", msg:"sachy", pref:"sach:"}
+  sh:{col:"sachy", key:"sachG", nazev:"Šachy", ico:"♞", msg:"sachy", pref:"sach:"},
+  sd:{col:"sudokuZavod", key:"sdG", nazev:"Sudoku", ico:"🔢", msg:"sudoku", pref:"sud:"}
 };
+const HG_OPEN = {px:id => pxOpen(id), sh:id => shOpen(id), sd:id => sdOpen("zavod", id)};
 const hgMe = () => String(O.me);
 const hgOpp = g => (g.hraci || []).map(String).find(c => c !== hgMe()) || "";
-const hgMyTurn = g => !!g && g.faze === "hra" && String(g.tah) === hgMe();
+const hgMyTurn = g => !!g && g.faze === "hra" && (g.level ? !(((g.st || {})[hgMe()] || {}).done) : String(g.tah) === hgMe());
 const hgGames = k => S[HG[k].key] || {};
 function hgActive(k){ return Object.entries(hgGames(k)).filter(([, g]) => g.faze !== "konec").sort((a, b) => (hgMyTurn(b[1]) - hgMyTurn(a[1])) || ms(b[1].zmeneno) - ms(a[1].zmeneno)); }
 function hgDone(k){ return Object.entries(hgGames(k)).filter(([, g]) => g.faze === "konec").sort((a, b) => ms(b[1].zmeneno) - ms(a[1].zmeneno)); }
 const hgWith = (k, peer) => hgActive(k).find(([, g]) => hgOpp(g) === String(peer));
 const hgTurnCount = k => PK_ON() ? Object.values(hgGames(k)).filter(g => hgMyTurn(g) || (g.faze === "hra" && g.remiza && String(g.remiza) !== hgMe())).length : 0;
 const hgRes = g => g.vitez == null ? "r" : String(g.vitez) === hgMe() ? "v" : "p";
-async function hgChallenge(k, peer, odveta){
+async function hgChallenge(k, peer, odveta, lvl){
   peer = String(peer);
-  const ex = hgWith(k, peer); if (ex){ (k === "px" ? pxOpen : shOpen)(ex[0]); return; }
+  const ex = hgWith(k, peer); if (ex){ HG_OPEN[k](ex[0]); return; }
   const H = HG[k], tid = dmId(O.me, peer), ref = O.db.collection(H.col).doc(), fv = FV(), me = hgMe();
   const first = odveta ? peer : me; // odveta: začíná (u šachů bílými hraje) druhý hráč
   const base = {hraci:[me, peer], jmena:{[me]:meName(), [peer]:nameOf(peer)}, vlakno:tid, faze:"hra", tah:first, vitez:null, ...(odveta ? {odveta} : {}), vytvoreno:fv.serverTimestamp(), zmeneno:fv.serverTimestamp()};
+  const sdP = k === "sd" ? sdGen(lvl || "m") : null;
   const g = k === "px" ? {...base, zacina:first, pary:{[me]:0, [peer]:0}, nalezeno:{}, prvni:null, posledni:null, tahu:0}
+    : k === "sd" ? {...base, tah:null, level:SD_LV[lvl] ? lvl : "m", puzzle:sdP.puzzle, solution:sdP.solution, st:{}}
     : {...base, bily:first, fen:SH_START, tahy:[], pozice:[shKey(SH_START)], posledni:null, pocet:0, vysledek:null, remiza:null};
   try {
     await ref.set(g);
     S[H.key] = {...hgGames(k), [ref.id]:{...g, vytvoreno:now(), zmeneno:now()}};
-    await writeMsg({text:`${H.ico} ${odveta ? `Odveta – ${H.nazev.toLowerCase()}!` : `Vyzývám tě na ${k === "px" ? "pexeso" : "šachy"}`}`, [H.msg]:ref.id}, tid);
+    await writeMsg({text:`${H.ico} ${odveta ? `Odveta – ${H.nazev.toLowerCase()}!` : `Vyzývám tě na ${k === "px" ? "pexeso" : k === "sd" ? `závod v sudoku (${SD_LV[g.level].name.toLowerCase()})` : "šachy"}`}`, [H.msg]:ref.id}, tid);
     if (!odveta) CH.openThread(tid);
-    (k === "px" ? pxOpen : shOpen)(ref.id);
+    HG_OPEN[k](ref.id);
   } catch (e){ toast(e.code === "permission-denied" ? "Hru nejde založit – chybí pravidla Firestore pro tuto hru." : "Výzvu se nepodařilo odeslat."); }
 }
 async function hgResign(k, id){
@@ -3254,7 +3266,7 @@ function hlBody(m){
   if (m.oznameni) h += `<span class="ozn-typ">🚨 ${esc(m.oznameni.druh || "Oznámení")}</span>${m.vyrizeno ? ` <span class="ozn-ok">✓ vyřízeno</span>` : ""}`;
   if (m.adresa) h += `<span class="hl-adr"><b>${esc(String(m.adresa.adresa || "").replace(/, Blansko$/, ""))}${m.adresa.patro ? " · " + esc(m.adresa.patro) : ""}</b><a href="${esc(adrNav(m.adresa))}" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l8 19-8-4-8 4z"/></svg> Navigovat</a></span>`;
   if (m.anketa) return h + `📊 ${esc(m.anketa.otazka || "Anketa")}`;
-  if (m.hra || m.lode || m.pexeso || m.sachy) return h + "🎮 Hra";
+  if (m.hra || m.lode || m.pexeso || m.sachy || m.sudoku) return h + "🎮 Hra";
   if (m.image) h += m.text ? "📷 " : "📷 Fotka";
   return h + (m.text ? linkify(m.text) : "");
 }
@@ -3641,17 +3653,31 @@ function sdHubHTML(){
       <button type="button" class="pk-row" data-chsd="den"><span>⭐ <b>Sudoku dne</b> · pro všechny stejné</span>${d && d.done ? `<small>vyřešeno · ${sdFmt(d.total)}</small>` : d ? `<em>Pokračovat</em>` : `<em>Hrát</em>`}</button>
       ${list.length ? `<div class="sd-lb">${list.map((t, k) => `<div class="${String(t.cislo) === String(O.me) ? "me" : ""}"><span>${k + 1}.</span><b>${esc(shortName(nameOf(t.cislo) || t.jmeno || ""))}</b><small>${t.wrong ? sdChyb(t.wrong) : "bez chyby"}</small><i>${sdFmt(t.total)}</i></div>`).join("")}</div>` : `<p class="ch-empty" style="margin:6px 0 0">Dnes ho zatím nikdo nevyřešil.</p>`}
     </div>
+    <div class="ch-sec">Závod s kolegou</div><div class="pk-box">
+      ${hgActive("sd").map(([id, z]) => `<button type="button" class="pk-row" data-chhg="sd:${esc(id)}"><span>🔢 vs <b>${esc(shortName(nameOf(hgOpp(z))))}</b> · ${SD_LV[z.level] ? SD_LV[z.level].name.toLowerCase() : ""}</span>${hgMyTurn(z) ? `<em>${((z.st || {})[hgMe()] || {}).cells ? "Pokračovat" : "Hrát"}</em>` : `<small>${esc(sdStatus(z))}</small>`}</button>`).join("")}
+      <p class="ch-empty" style="margin:4px 0 6px">Oba dostanete stejné zadání, vyhrává nižší čas (chyba +30 s). Obtížnost podle výběru níže.</p>
+      <div class="pk-btns"><button type="button" class="pk-b sec" data-chgpick="sd">Vyzvat kolegu · ${SD_LV[lv].name.toLowerCase()}</button></div>
+    </div>
     <div class="ch-sec">Hra o samotě</div><div class="pk-box">
       ${solo ? `<button type="button" class="pk-row" data-chsd="sam"><span>${SD_IC} <b>Rozehraná hra</b> · ${SD_LV[solo.level].name.toLowerCase()}</span><small>${[...solo.cells].filter(c => c !== "0").length}/81 · ${sdFmt(solo.ms)}</small></button>` : ""}
       <div class="sd-lv">${Object.entries(SD_LV).map(([k, v]) => `<button type="button" data-chsdlv="${k}" aria-pressed="${lv === k}">${v.name}</button>`).join("")}</div>
       <div class="pk-btns"><button type="button" class="pk-b" data-chsdnew>Nová hra · ${SD_LV[lv].name.toLowerCase()}</button></div>
     </div>
-    <div class="ch-sec">Statistiky</div><div class="pk-stat"><div class="pk-sr"><span>Vyřešeno celkem</span><span><b>${st.solved || 0}</b></span></div>${Object.entries(SD_LV).map(([k, v]) => st.best && st.best[k] ? `<div class="pk-sr"><span>Nejlepší čas · ${v.name.toLowerCase()}</span><span><b>${sdFmt(st.best[k])}</b></span></div>` : "").join("")}${st.best && st.best.den ? `<div class="pk-sr"><span>Nejlepší sudoku dne</span><span><b>${sdFmt(st.best.den)}</b></span></div>` : ""}</div>`;
+    <div class="ch-sec">Statistiky – závody s kolegy</div>${hgHubStats("sd")}
+    <div class="ch-sec">Statistiky – sám</div><div class="pk-stat"><div class="pk-sr"><span>Vyřešeno celkem</span><span><b>${st.solved || 0}</b></span></div>${Object.entries(SD_LV).map(([k, v]) => st.best && st.best[k] ? `<div class="pk-sr"><span>Nejlepší čas · ${v.name.toLowerCase()}</span><span><b>${sdFmt(st.best[k])}</b></span></div>` : "").join("")}${st.best && st.best.den ? `<div class="pk-sr"><span>Nejlepší sudoku dne</span><span><b>${sdFmt(st.best.den)}</b></span></div>` : ""}</div>`;
 }
-function sdOpen(mode){
+function sdOpen(mode, id){
   const a = sdLoad();
-  let P, St;
-  if (mode === "den"){
+  let P, St, notes0 = null;
+  if (mode === "zavod"){
+    const g = hgGames("sd")[id]; if (!g){ toast("Závod se načítá nebo už není k dispozici."); return; }
+    if (S.sd && S.sd.id === id && $("sdOv")) return;
+    if (S.sd) sdClose();
+    const m = (g.st || {})[hgMe()];
+    P = {puzzle:g.puzzle, solution:g.solution, level:g.level};
+    St = m ? {cells:m.cells, ms:m.ms || 0, done:!!m.done, wrong:m.wrong || 0, total:m.total || 0, hint:!!m.hint} : {cells:g.puzzle, ms:0, done:false, wrong:0, total:0, hint:false};
+    try { notes0 = JSON.parse(localStorage.getItem("sdZ:" + id) || "null"); } catch (e){}
+  } else if (mode === "den"){
     const day = sdToday(), pz = sdDaily(day), d = a.daily && a.daily.date === day ? a.daily : null;
     P = {...pz, level:"m", date:day};
     St = d ? {cells:d.cells, ms:d.ms || 0, done:!!d.done, wrong:d.wrong || 0, total:d.total || 0, hint:!!d.hint, notes:d.notes} : {cells:pz.puzzle, ms:0, done:false, wrong:0, total:0, hint:false};
@@ -3662,30 +3688,42 @@ function sdOpen(mode){
     P = {puzzle:s.puzzle, solution:s.solution, level:s.level};
     St = {cells:s.cells, ms:s.ms || 0, done:!!s.done, wrong:s.wrong || 0, total:s.total || 0, hint:!!s.hint, notes:s.notes};
   }
-  S.sd = {mode, P, St, sel:-1, notesMode:false, notes:Array.isArray(St.notes) && St.notes.length === 81 ? St.notes : new Array(81).fill(0), undo:[], t0:null};
+  if (mode !== "zavod" && S.sd && S.sd.mode === "zavod") sdClose();
+  const nn = notes0 || St.notes;
+  S.sd = {mode, id:mode === "zavod" ? id : null, P, St, sel:-1, notesMode:false, notes:Array.isArray(nn) && nn.length === 81 ? nn : new Array(81).fill(0), undo:[], t0:null};
   hgMount("sdOv", "Sudoku", sdClick); sdStyle();
-  sdStart(); sdRender();
+  sdStart(); sdRender(); hraBeat(true);
   if (!S.sdTick) S.sdTick = setInterval(() => { const c = $("sdClock"); if (c && S.sd) c.textContent = sdFmt(S.sd.St.done ? S.sd.St.total : sdEl()); }, 1000);
   if (!S.sdVis){ S.sdVis = () => { if (!S.sd) return; if (document.hidden){ sdStop(); sdPersist(); } else sdStart(); }; document.addEventListener("visibilitychange", S.sdVis); }
 }
 const sdEl = () => S.sd ? S.sd.St.ms + (S.sd.t0 ? Date.now() - S.sd.t0 : 0) : 0;
 function sdStart(){ const g = S.sd; if (g && !g.St.done && !document.hidden && !g.t0) g.t0 = Date.now(); }
 function sdStop(){ const g = S.sd; if (g && g.t0){ g.St.ms += Date.now() - g.t0; g.t0 = null; } }
-function sdPersist(){
+function sdPersist(now){
   const g = S.sd; if (!g) return;
+  if (g.mode === "zavod"){
+    try { localStorage.setItem("sdZ:" + g.id, JSON.stringify(g.notes)); } catch (e){}
+    const id = g.id, snap = {cells:g.St.cells, ms:sdEl(), done:g.St.done, wrong:g.St.wrong || 0, total:g.St.total || 0, hint:!!g.St.hint};
+    clearTimeout(S.sdSaveT);
+    const go = () => O.db.collection("sudokuZavod").doc(id).update({["st." + hgMe()]:snap, zmeneno:FV().serverTimestamp()}).catch(e => { console.warn("sudoku závod", e); toast("Stav závodu se nepodařilo uložit."); });
+    if (now || g.St.done) return go();
+    S.sdSaveT = setTimeout(go, 1500); return;
+  }
   const a = sdLoad(), snap = {...g.St, ms:sdEl(), notes:g.notes};
   if (g.mode === "sam") a.solo = {...a.solo, ...snap}; else a.daily = {date:g.P.date, ...snap};
   sdSave(a);
 }
-function sdClose(){ sdStop(); sdPersist(); S.sd = null; const v = $("sdOv"); if (v) v.remove(); clearInterval(S.sdTick); S.sdTick = null; if (S.open && S.pkView) renderList(); }
+function sdClose(){ sdStop(); if (S.sd && !(S.sd.mode === "zavod" && S.sd.St.done)) sdPersist(true); S.sd = null; hraBeat(true); const v = $("sdOv"); if (v) v.remove(); clearInterval(S.sdTick); S.sdTick = null; if (S.open && S.pkView) renderList(); }
 function sdSet(i, v){ const g = S.sd; g.St.cells = g.St.cells.slice(0, i) + v + g.St.cells.slice(i + 1); if (v !== "0"){ g.notes[i] = 0; for (const p of SD_PEERS[i]) g.notes[p] &= ~(1 << +v); } }
-const sdEditable = i => { const g = S.sd; return i >= 0 && g.P.puzzle[i] === "0" && !g.St.done; };
+const sdOver = () => { const g = S.sd; if (!g || g.mode !== "zavod") return false; const z = hgGames("sd")[g.id]; return !!z && z.faze === "konec" && !g.St.done; };
+const sdEditable = i => { const g = S.sd; return i >= 0 && g.P.puzzle[i] === "0" && !g.St.done && !sdOver(); };
 function sdAfter(){ if (!S.sd.St.cells.includes("0")) return sdFinish(); sdPersist(); sdRender(); }
 function sdFinish(){
   const g = S.sd; sdStop();
   let wrong = 0; for (let i = 0; i < 81; i++) if (g.St.cells[i] !== g.P.solution[i]) wrong++;
   Object.assign(g.St, {done:true, wrong, total:g.St.ms + wrong * SD_PEN}); g.sel = -1;
   sdPersist();
+  if (g.mode === "zavod"){ sdStat(null, g.St.total); sdRender(); sdRaceEnd(); return; }
   if (g.mode === "den"){
     O.db.collection("sudokuDen").doc(g.P.date).collection("casy").doc(String(O.me)).set({cislo:String(O.me), jmeno:meName(), ms:g.St.ms, wrong, total:g.St.total, at:FV().serverTimestamp()})
       .catch(() => toast("Výsledek se nepodařilo uložit."));
@@ -3696,11 +3734,17 @@ function sdFinish(){
 function sdClick(e){
   const c = x => e.target.closest(x), g = S.sd; if (!g) return;
   if (c("[data-hgx]")){ sdClose(); return; }
-  const cell = c("[data-sdi]"); if (cell){ if (!g.St.done){ g.sel = +cell.dataset.sdi; sdRender(); } return; }
+  if (g.mode === "zavod"){
+    const z = hgGames("sd")[g.id];
+    if (c("[data-hgchat]")){ sdClose(); if (z) CH.openThread(z.vlakno || dmId(O.me, hgOpp(z))); return; }
+    if (c("[data-hgresign]")){ hgResign("sd", g.id); return; }
+    if (c("[data-hgre]")){ if (z){ const p = hgOpp(z), id = g.id, lv = z.level; sdClose(); hgChallenge("sd", p, id, lv); } return; }
+  }
+  const cell = c("[data-sdi]"); if (cell){ if (!g.St.done && !sdOver()){ g.sel = +cell.dataset.sdi; sdRender(); } return; }
   const dg = c("[data-sdd]");
   if (dg){
     const d = +dg.dataset.sdd;
-    if (!sdEditable(g.sel)){ if (g.sel < 0) toast("Nejdřív klepni na prázdné pole."); return; }
+    if (!sdEditable(g.sel)){ if (g.sel < 0 && !sdOver()) toast("Nejdřív klepni na prázdné pole."); return; }
     g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); if (g.undo.length > 200) g.undo.shift();
     if (g.notesMode){ if (g.St.cells[g.sel] !== "0") return; g.notes[g.sel] ^= 1 << d; sdPersist(); sdRender(); return; }
     sdSet(g.sel, g.St.cells[g.sel] === String(d) ? "0" : String(d)); sdAfter(); return;
@@ -3744,9 +3788,9 @@ function sdRender(){
     b += `<button type="button" class="${cl.trim()}" data-sdi="${i}">${inner}</button>`;
   }
   const cnt = new Array(10).fill(0); for (const ch of cells) cnt[+ch]++;
-  const pad = St.done ? "" : `<div class="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => { const left = 9 - cnt[d]; return `<button type="button" data-sdd="${d}" class="${left <= 0 ? "dn" : ""}">${d}<small>${left <= 0 ? "✓" : left}</small></button>`; }).join("")}</div>
+  const pad = St.done || sdOver() ? "" : `<div class="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => { const left = 9 - cnt[d]; return `<button type="button" data-sdd="${d}" class="${left <= 0 ? "dn" : ""}">${d}<small>${left <= 0 ? "✓" : left}</small></button>`; }).join("")}</div>
     <div class="sd-tools"><button type="button" data-sdt="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Zpět</button><button type="button" data-sdt="erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5H9l-6 7 6 7h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>Smazat</button><button type="button" data-sdt="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Vymazat vše</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21.5h3"/><path d="M8.6 14.6A6 6 0 1 1 15.4 14.6c-.6.5-.9 1.2-.9 1.9V18h-5v-1.5c0-.7-.3-1.4-.9-1.9Z"/></svg>Nápověda (${St.hint ? 0 : 1})</button></div>
-    <p class="pk-cap">Chyby se ukážou až po vyplnění celé mřížky, každá přidá 30 s.</p>`;
+    <p class="pk-cap">${g.mode === "zavod" ? "Oba máte stejné zadání. Chyby se ukážou až na konci, každá přidá 30 s." : "Chyby se ukážou až po vyplnění celé mřížky, každá přidá 30 s."}</p>`;
   const list = (S.sdDayL || []).slice().sort((x, y) => x.total - y.total);
   let end = "";
   if (St.done){
@@ -3755,10 +3799,70 @@ function sdRender(){
       ? `<p class="pk-st win">Sudoku dne vyřešeno ✅</p>${res}${list.length ? `<div class="sd-lb">${list.map((t, k) => `<div class="${String(t.cislo) === String(O.me) ? "me" : ""}"><span>${k + 1}.</span><b>${esc(shortName(nameOf(t.cislo) || t.jmeno || ""))}</b><small>${t.wrong ? sdChyb(t.wrong) : "bez chyby"}</small><i>${sdFmt(t.total)}</i></div>`).join("")}</div>` : ""}`
       : `<p class="pk-st win">Vyřešeno! 🎉</p>${res}<div class="pk-btns"><button type="button" class="pk-b" data-sdagain>Nová hra · ${SD_LV[P.level].name.toLowerCase()}</button></div>`;
   }
-  const sub = g.mode === "den" ? `sudoku dne · ${+P.date.slice(8)}. ${+P.date.slice(5, 7)}.` : `sám · ${SD_LV[P.level].name.toLowerCase()}`;
+  if (g.mode === "zavod") end = sdRaceHTML();
+  const sub = g.mode === "zavod" ? `závod · ${SD_LV[P.level].name.toLowerCase()}` : g.mode === "den" ? `sudoku dne · ${+P.date.slice(8)}. ${+P.date.slice(5, 7)}.` : `sám · ${SD_LV[P.level].name.toLowerCase()}`;
   const info = g.mode === "den" && !St.done ? `<p class="pk-cap">${list.length ? `Dnes už vyřešili: ${list.map(t => esc(shortName(nameOf(t.cislo) || t.jmeno || ""))).join(", ")}` : "Dnes ho zatím nikdo nevyřešil."}</p>` : "";
-  v.innerHTML = `<div class="pk-in">${hgTop("Sudoku", `<span id="sdClock" class="sd-clock">${sdFmt(St.done ? St.total : sdEl())}</span>`)}<p class="pk-cap" style="margin:0 0 6px">${sub}</p>
+  v.innerHTML = `<div class="pk-in">${hgTop("Sudoku", `<span id="sdClock" class="sd-clock">${sdFmt(St.done ? St.total : sdEl())}</span>`)}<p class="pk-cap" style="margin:0 0 6px">${sub}</p>${g.mode === "zavod" ? sdBarsHTML() : ""}
     <div class="sd-b">${b}</div>${pad}${info}${end}</div>`;
+}
+// ---- závod s kolegou (sudokuZavod/{id}: hraci, jmena, vlakno, level, puzzle, solution, st{č:{cells,ms,done,wrong,total,hint}}, faze hra|konec, vitez, vzdal)
+const sdFilled = c => [...String(c || "")].filter(x => x !== "0").length;
+function sdBarsHTML(){
+  const g = S.sd, z = hgGames("sd")[g.id]; if (!z) return "";
+  const me = hgMe(), op = hgOpp(z), fin = z.faze === "konec";
+  const row = c => {
+    const mine = c === me, st = mine ? {...((z.st || {})[c] || {}), cells:g.St.cells, done:g.St.done, total:g.St.total} : (z.st || {})[c] || {};
+    const n = sdFilled(st.cells || z.puzzle), right = st.done ? (fin || mine ? sdFmt(st.total) : "hotovo ✓") : `${n}/81`;
+    return `<div class="sd-rc${mine ? " me" : ""}"><span>${mine ? "Ty" : esc(shortName(nameOf(c)))}</span><div class="sd-bar"><i style="width:${Math.round(n / 81 * 100)}%"></i></div><small>${right}</small></div>`;
+  };
+  return `<div class="sd-race">${row(me)}${row(op)}</div>`;
+}
+function sdRaceHTML(){
+  const g = S.sd, z = hgGames("sd")[g.id]; if (!z) return "";
+  const me = hgMe(), op = hgOpp(z), os = (z.st || {})[op] || {}, St = g.St, fin = z.faze === "konec";
+  const btns = `<div class="pk-btns"><button type="button" class="pk-b sec" data-hgchat>Do chatu</button>${fin ? `<button type="button" class="pk-b" data-hgre>Odveta</button>` : !St.done ? `<button type="button" class="pk-b sec" data-hgresign>Vzdát</button>` : ""}</div>`;
+  if (!St.done && !fin) return btns;
+  let head;
+  if (!fin) head = `Hotovo! Čeká se, až ${esc(surname(nameOf(op)))} dořeší.`;
+  else if (z.vzdal) head = String(z.vzdal) === me ? "Závod jsi vzdal." : `${esc(surname(nameOf(op)))} závod vzdal – vyhráváš! 🏆`;
+  else head = z.vitez == null ? "Remíza 🤝" : String(z.vitez) === me ? "Vyhrál jsi! 🏆" : `Vyhrál ${esc(surname(nameOf(op)))}`;
+  const res = (t, st) => st && st.done ? `<div class="sd-res"><span>${t}</span><b>${sdFmt(st.total)}</b><small>${sdFmt(st.ms)}${st.wrong ? ` · ${sdChyb(st.wrong)}` : " · bez chyby"}</small></div>` : "";
+  return `<p class="pk-st${fin && String(z.vitez) === me ? " win" : ""}">${head}</p>${res("Tvůj čas", St.done ? St : null)}${fin ? res(esc(shortName(nameOf(op))), os) : ""}${btns}`;
+}
+// konec závodu zapíše ten, kdo uvidí oba výsledky
+function sdRaceEnd(id){
+  id = id || (S.sd && S.sd.id); const z = hgGames("sd")[id]; if (!z || z.faze !== "hra") return;
+  const [a, b] = (z.hraci || []).map(String), me = hgMe();
+  // vlastní výsledek z obrazovky (zápis do Firestore ještě nemusí být zpátky)
+  const mine = S.sd && S.sd.id === id && S.sd.St.done ? S.sd.St : null;
+  const pick = c => c === me && mine ? mine : (z.st || {})[c];
+  const xa = pick(a), xb = pick(b);
+  if (!xa || !xb || !xa.done || !xb.done) return;
+  const vitez = xa.total === xb.total ? null : xa.total < xb.total ? a : b;
+  O.db.collection("sudokuZavod").doc(id).update({faze:"konec", vitez, zmeneno:FV().serverTimestamp()}).catch(() => {});
+}
+function sdOnUpdate(){
+  Object.entries(hgGames("sd")).forEach(([id, z]) => { if (z.faze === "hra" && ((z.st || {})[hgMe()] || {}).done) sdRaceEnd(id); });
+  const g = S.sd; if (!g || g.mode !== "zavod") return;
+  const z = hgGames("sd")[g.id]; if (!z) return;
+  const m = (z.st || {})[hgMe()];
+  if (m && m.done && !g.St.done){ Object.assign(g.St, {cells:m.cells, ms:m.ms, done:true, wrong:m.wrong || 0, total:m.total || 0}); sdStop(); }
+  if (sdOver()) sdStop();
+  sdRender();
+}
+function sdStatus(z){
+  const me = hgMe(), op = hgOpp(z), so = (z.st || {})[op] || {}, sm = (z.st || {})[me] || {};
+  if (z.faze === "konec") return z.vzdal ? (String(z.vzdal) === me ? "vzdal jsi" : "soupeř vzdal") : z.vitez == null ? "remíza" : String(z.vitez) === me ? "vyhrál jsi" : "prohra";
+  if (sm.done) return so.done ? "vyhodnocuje se" : `čeká se na ${surname(nameOf(op))} (${sdFilled(so.cells || z.puzzle)}/81)`;
+  return so.done ? `${surname(nameOf(op))} už dořešil` : `soupeř ${sdFilled(so.cells || z.puzzle)}/81`;
+}
+function sdCardHTML(id, m){
+  const z = hgGames("sd")[id];
+  if (!z) return `<div class="pk-card"><b>🔢 Sudoku – závod</b><small>Hra se načítá nebo už není k dispozici.</small></div>`;
+  const hot = hgMyTurn(z), sm = (z.st || {})[hgMe()] || {};
+  return `<div class="pk-card"><b>🔢 ${z.faze === "konec" ? "Sudoku – konec závodu" : `Sudoku – závod · ${SD_LV[z.level] ? SD_LV[z.level].name.toLowerCase() : ""}`}</b>
+    <small>${esc(surname(nameOf(String(m.od))))} vs. ${esc(surname(nameOf((z.hraci || []).map(String).find(c => c !== String(m.od)) || "")))} · stejné zadání. <span class="${hot ? "hot" : ""}">${esc(sdStatus(z))}</span></small>
+    <button type="button" class="pk-go" data-chhg="sd:${esc(id)}">${z.faze === "konec" ? "Zobrazit hru" : sm.done ? "Otevřít" : sm.cells ? "Pokračovat" : "Hrát"}</button></div>`;
 }
 function sdStyle(){
   if ($("sdCss")) return;
@@ -3782,6 +3886,8 @@ function sdStyle(){
 .sd-lb div.me{background:color-mix(in srgb,#F2D24A 30%,transparent)}.sd-lb span{width:22px;opacity:.6;font-weight:700}.sd-lb b{flex:1;font-weight:600}.sd-lb small{opacity:.6}.sd-lb i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
 .sd-lv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.sd-lv button{border:1.5px solid var(--line,#DDE1E7);background:transparent;border-radius:10px;padding:8px;font-weight:700;color:var(--ink,#1D2A4D)}
 .sd-lv button[aria-pressed="true"]{background:var(--ink,#1D2A4D);color:var(--paper,#fff);border-color:var(--ink,#1D2A4D)}
+.sd-race{display:grid;gap:5px;max-width:420px;margin:0 auto 8px}.sd-rc{display:flex;align-items:center;gap:8px;font:600 13px/1.1 var(--f-body,sans-serif)}.sd-rc>span{width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-bar{flex:1;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink,#1D2A4D) 12%,transparent);overflow:hidden}.sd-bar i{display:block;height:100%;background:#E2664F;border-radius:4px}.sd-rc.me .sd-bar i{background:#2F6FD6}.sd-rc small{width:54px;text-align:right;font-variant-numeric:tabular-nums}
 .hub-tabs.n5{grid-template-columns:repeat(5,1fr)}.hub-tabs.n5 button{padding:7px 1px;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
 .hub-tabs.n5 button span{font-size:18px;line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif;display:flex;align-items:center;justify-content:center;height:20px}`;
   document.head.appendChild(s);
