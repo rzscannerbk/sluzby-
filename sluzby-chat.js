@@ -3707,6 +3707,12 @@ function sdClick(e){
   if (t){
     const k = t.dataset.sdt;
     if (k === "notes"){ g.notesMode = !g.notesMode; sdRender(); return; }
+    if (k === "clear"){
+      if (g.St.done) return;
+      if (g.St.cells === g.P.puzzle && !g.notes.some(Boolean)){ toast("Není co mazat."); return; }
+      if (!confirm("Opravdu vymazat všechny zadané číslice a poznámky? Čas běží dál.")) return;
+      g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); g.St.cells = g.P.puzzle; g.notes = new Array(81).fill(0); g.sel = -1; sdPersist(); sdRender(); return;
+    }
     if (k === "undo"){ const u = g.undo.pop(); if (!u){ toast("Není co vracet."); return; } g.St.cells = u.cells; g.notes = u.notes; sdPersist(); sdRender(); return; }
     if (k === "erase"){ if (!sdEditable(g.sel)) return; if (g.St.cells[g.sel] === "0" && !g.notes[g.sel]) return; g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); if (g.St.cells[g.sel] !== "0") sdSet(g.sel, "0"); else g.notes[g.sel] = 0; sdPersist(); sdRender(); return; }
     if (k === "hint"){
@@ -3737,7 +3743,7 @@ function sdRender(){
   }
   const cnt = new Array(10).fill(0); for (const ch of cells) cnt[+ch]++;
   const pad = St.done ? "" : `<div class="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => { const left = 9 - cnt[d]; return `<button type="button" data-sdd="${d}" class="${left <= 0 ? "dn" : ""}">${d}<small>${left <= 0 ? "✓" : left}</small></button>`; }).join("")}</div>
-    <div class="sd-tools"><button type="button" data-sdt="undo"><b>↶</b>Zpět</button><button type="button" data-sdt="erase"><b>⌫</b>Smazat</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><b>✎</b>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><b>💡</b>Nápověda (${St.hint ? 0 : 1})</button></div>
+    <div class="sd-tools"><button type="button" data-sdt="undo"><b>↶</b>Zpět</button><button type="button" data-sdt="erase"><b>⌫</b>Smazat</button><button type="button" data-sdt="clear"><b>⟲</b>Vymazat vše</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><b>✎</b>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><b>💡</b>Nápověda (${St.hint ? 0 : 1})</button></div>
     <p class="pk-cap">Chyby se ukážou až po vyplnění celé mřížky, každá přidá 30 s.</p>`;
   const list = (S.sdDayL || []).slice().sort((x, y) => x.total - y.total);
   let end = "";
@@ -3756,7 +3762,7 @@ function sdStyle(){
   if ($("sdCss")) return;
   const s = document.createElement("style"); s.id = "sdCss";
   s.textContent = `.sd-b{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;max-width:420px;margin:0 auto;border:2.5px solid var(--ink,#1D2A4D);border-radius:10px;overflow:hidden;background:var(--sheet,#fff)}
-.sd-b button{border:0;border-right:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);border-bottom:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);background:transparent;color:var(--ink,#1D2A4D);font:700 clamp(17px,5.2vw,24px)/1 var(--f-cond,sans-serif);padding:0;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
+.sd-b button{border-radius:0!important;box-shadow:none!important;margin:0!important;border:0;border-right:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);border-bottom:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);background:transparent;color:var(--ink,#1D2A4D);font:700 clamp(17px,5.2vw,24px)/1 var(--f-cond,sans-serif);padding:0;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
 .sd-b button:nth-child(9n){border-right:0}.sd-b button:nth-last-child(-n+9){border-bottom:0}
 .sd-b button.r3{border-right:2.5px solid var(--ink,#1D2A4D)}.sd-b button.b3{border-bottom:2.5px solid var(--ink,#1D2A4D)}
 .sd-b button.hl{background:color-mix(in srgb,#3B82F6 10%,transparent)}.sd-b button.same{background:color-mix(in srgb,#3B82F6 22%,transparent)}
@@ -3765,8 +3771,8 @@ function sdStyle(){
 .sd-pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-width:420px;margin:10px auto 0}
 .sd-pad button{border:0;border-radius:10px;background:color-mix(in srgb,var(--ink,#1D2A4D) 9%,transparent);color:var(--ink,#1D2A4D);font:800 22px/1 var(--f-cond,sans-serif);padding:8px 0 5px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .sd-pad button small{font:600 10px/1 var(--f-body,sans-serif);opacity:.6}.sd-pad button.dn{opacity:.35}
-.sd-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:420px;margin:8px auto 0}
-.sd-tools button{border:0;border-radius:10px;background:transparent;color:var(--ink,#1D2A4D);font:600 12px/1.2 var(--f-body,sans-serif);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+.sd-tools{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:420px;margin:8px auto 0}
+.sd-tools button{white-space:nowrap;letter-spacing:-.2px;border:0;border-radius:10px;background:transparent;color:var(--ink,#1D2A4D);font:600 11px/1.2 var(--f-body,sans-serif);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
 .sd-tools button b{font-size:19px}.sd-tools button.on{background:var(--ink,#1D2A4D);color:var(--paper,#fff)}.sd-tools button.used{opacity:.4}
 .sd-clock{font:800 18px/1 var(--f-cond,sans-serif);font-variant-numeric:tabular-nums}
 .sd-res{display:flex;align-items:baseline;gap:10px;justify-content:center;margin:6px 0}.sd-res b{font:800 30px/1 var(--f-cond,sans-serif)}.sd-res small{opacity:.7}
