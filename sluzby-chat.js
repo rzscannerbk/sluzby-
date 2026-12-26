@@ -952,7 +952,8 @@ function renderList(){
   el.classList.toggle("ik-zone", !!(S.pkView || S.pickHra));
   if (S.pkView && !S.pickHra){
     const tab = S.hubTab || "pk";
-    el.innerHTML = head + `<div class="hub-tabs n4" role="tablist">${[["pk", "✕○", "Piškvorky"], ["ld", "⚓", "Lodě"], ["px", "🃏", "Pexeso"], ["sh", "♞", "Šachy"]].map(([k, i, n]) => `<button type="button" role="tab" data-chtab="${k}" aria-selected="${tab === k}"><span>${i}</span>${n}</button>`).join("")}</div>` + (tab === "ld" ? ldHubHTML() : tab === "px" ? pxHubHTML() : tab === "sh" ? shHubHTML() : pkHubHTML());
+    sdStyle();
+    el.innerHTML = head + `<div class="hub-tabs n5" role="tablist">${[["pk", "✕○", "Piškvorky"], ["ld", "⚓", "Lodě"], ["px", "🃏", "Pexeso"], ["sh", "♞", "Šachy"], ["sd", SD_IC, "Sudoku"]].map(([k, i, n]) => `<button type="button" role="tab" data-chtab="${k}" aria-selected="${tab === k}"><span>${i}</span>${n}</button>`).join("")}</div>` + (tab === "ld" ? ldHubHTML() : tab === "px" ? pxHubHTML() : tab === "sh" ? shHubHTML() : tab === "sd" ? sdHubHTML() : pkHubHTML());
     return;
   }
   if (S.pickHra){
@@ -1535,6 +1536,9 @@ function bind(root){
     const gdm = c("[data-chgdm]"); if (gdm){ S.pickHra = false; hgChallenge(gdm.dataset.chgdm, gdm.dataset.c); return; }
     const gpk = c("[data-chgpick]"); if (gpk){ S.pickHra = gpk.dataset.chgpick; S.pkView = true; renderList(); $("chList").scrollTop = 0; return; }
     if (c("[data-chpxai]")){ pxOpenAI(); return; }
+    const sdo = c("[data-chsd]"); if (sdo){ sdOpen(sdo.dataset.chsd); return; }
+    const sdl = c("[data-chsdlv]"); if (sdl){ S.sdLv = sdl.dataset.chsdlv; renderList(); return; }
+    if (c("[data-chsdnew]")){ const a = sdLoad(); if (a.solo && !a.solo.done && [...a.solo.cells].filter(x => x !== "0").length > [...a.solo.puzzle].filter(x => x !== "0").length && !confirm("Rozehraná hra o samotě se zahodí. Nová hra?")) return; sdNewSolo(S.sdLv || "m"); sdOpen("sam"); return; }
     if (c("[data-chshai]")){ shOpenAI(); return; }
     if (c("[data-charch]")){ S.archive = true; renderList(); $("chList").scrollTop = 0; return; }
     if (c("[data-chnew]")){ S.pick = true; renderList(); return; }
@@ -3570,6 +3574,209 @@ function ulHubHTML(){
     <button type="button" class="pk-row" data-chul="${id}"><span>⭐ <b>Úloha dne</b> · mat ${u.n}. tahem</span>${today ? `<small>vyřešeno ✓</small>` : `<em>Vyřešit</em>`}</button>
     <div class="ul-lv">${[1, 2, 3].map(n => `<button type="button" data-chuln="${n}"><b>Mat ${n}. tahem</b><small>${Object.keys(st.hotovo).filter(k => k.startsWith(n + "-")).length} / ${(SH_UL[n] || []).length}</small></button>`).join("")}</div>
     <p class="ch-empty" style="margin:6px 0 0">Vyřešeno celkem ${total}${streak ? ` · série úloh dne ${streak} ${streak === 1 ? "den" : streak < 5 ? "dny" : "dní"} 🔥` : ""}</p></div>`;
+}
+
+/* ================= sudoku (převzaté z KoKrŠNeKu) =================
+   Hra o samotě (Lehké/Střední/Těžké) a sudoku dne – stejné zadání pro všechny strážníky, časy v sudokuDen/{den}/casy/{číslo}.
+   Chyby se ukážou až po vyplnění celé mřížky, každá chyba přidá k času 30 s. Rozehrané hry jen v telefonu (localStorage „sdSluzby“). */
+const SD_LV = {l:{name:"Lehké", clues:40}, m:{name:"Střední", clues:32}, h:{name:"Těžké", clues:26}};
+const SD_PEN = 30000, SD_KEY = "sdSluzby";
+const sdRow = i => Math.floor(i / 9), sdCol = i => i % 9, sdBox = i => Math.floor(sdRow(i) / 3) * 3 + Math.floor(sdCol(i) / 3);
+const SD_PEERS = Array.from({length:81}, (_, i) => { const s = []; for (let j = 0; j < 81; j++) if (j !== i && (sdRow(j) === sdRow(i) || sdCol(j) === sdCol(i) || sdBox(j) === sdBox(i))) s.push(j); return s; });
+function sdRnd(a){ return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const sdHash = s => { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+function sdCount(grid, limit = 2){
+  const g = grid.slice(), rows = new Array(9).fill(0), cols = new Array(9).fill(0), boxes = new Array(9).fill(0);
+  for (let i = 0; i < 81; i++) if (g[i]){ const b = 1 << g[i]; rows[sdRow(i)] |= b; cols[sdCol(i)] |= b; boxes[sdBox(i)] |= b; }
+  let count = 0;
+  const rec = () => {
+    let best = -1, bm = 0, bc = 10;
+    for (let i = 0; i < 81; i++){ if (g[i]) continue; const m = ~(rows[sdRow(i)] | cols[sdCol(i)] | boxes[sdBox(i)]) & 0x3FE; let c = 0; for (let x = m; x; x &= x - 1) c++; if (c < bc){ best = i; bm = m; bc = c; if (c <= 1) break; } }
+    if (best < 0){ count++; return count >= limit; }
+    if (!bc) return false;
+    const r = sdRow(best), c = sdCol(best), x = sdBox(best);
+    for (let d = 1; d <= 9; d++){ const b = 1 << d; if (!(bm & b)) continue; g[best] = d; rows[r] |= b; cols[c] |= b; boxes[x] |= b; if (rec()) return true; g[best] = 0; rows[r] &= ~b; cols[c] &= ~b; boxes[x] &= ~b; }
+    return false;
+  };
+  rec(); return count;
+}
+function sdFull(rnd){
+  const g = new Array(81).fill(0);
+  const fill = i => { if (i === 81) return true; const ds = [1, 2, 3, 4, 5, 6, 7, 8, 9]; for (let k = 8; k > 0; k--){ const j = Math.floor(rnd() * (k + 1)); [ds[k], ds[j]] = [ds[j], ds[k]]; }
+    for (const d of ds){ if (SD_PEERS[i].some(p => g[p] === d)) continue; g[i] = d; if (fill(i + 1)) return true; } g[i] = 0; return false; };
+  fill(0); return g;
+}
+function sdGen(level = "m", seed = null){
+  const rnd = sdRnd(seed == null ? Math.floor(Math.random() * 2 ** 32) : seed), sol = sdFull(rnd), g = sol.slice();
+  const order = Array.from({length:81}, (_, i) => i); for (let k = 80; k > 0; k--){ const j = Math.floor(rnd() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+  let clues = 81; const target = (SD_LV[level] || SD_LV.m).clues;
+  for (const i of order){ if (clues <= target) break; const v = g[i]; g[i] = 0; if (sdCount(g) !== 1) g[i] = v; else clues--; }
+  return {puzzle:g.join(""), solution:sol.join("")};
+}
+const sdToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const sdDaily = day => sdGen("m", sdHash("sluzby-mp-sudoku-" + day));
+const sdFmt = ms => { const s = Math.max(0, Math.round((ms || 0) / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`; };
+const sdChyb = n => n === 1 ? "1 chyba" : n >= 2 && n <= 4 ? `${n} chyby` : `${n} chyb`;
+const sdLoad = () => { try { return JSON.parse(localStorage.getItem(SD_KEY) || "{}"); } catch (e){ return {}; } };
+const sdSave = a => { try { localStorage.setItem(SD_KEY, JSON.stringify(a)); } catch (e){} };
+function sdNewSolo(level){ const a = sdLoad(), p = sdGen(level); a.solo = {level, ...p, cells:p.puzzle, ms:0, done:false, hint:false, notes:null}; sdSave(a); }
+function sdStat(level, total){ const a = sdLoad(), st = a.stats || {solved:0, best:{}}; st.solved = (st.solved || 0) + 1; if (level && (!st.best[level] || total < st.best[level])) st.best[level] = total; a.stats = st; sdSave(a); }
+// časy dne od všech strážníků
+function sdDaySub(){
+  const day = sdToday(); if (S.sdDayK === day) return;
+  if (S.sdDayU) S.sdDayU(); S.sdDayK = day; S.sdDayL = [];
+  S.sdDayU = O.db.collection("sudokuDen").doc(day).collection("casy").onSnapshot(s => {
+    S.sdDayL = s.docs.map(d => d.data()); if (S.sd && S.sd.mode === "den") sdRender(); else if (S.open && S.pkView && S.hubTab === "sd") renderList();
+  }, () => {});
+}
+const SD_IC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/></svg>';
+function sdHubHTML(){
+  sdDaySub();
+  const a = sdLoad(), day = sdToday(), d = a.daily && a.daily.date === day ? a.daily : null, solo = a.solo && !a.solo.done ? a.solo : null;
+  const lv = S.sdLv || (a.solo && a.solo.level) || "m", st = a.stats || {solved:0, best:{}};
+  const list = (S.sdDayL || []).slice().sort((x, y) => x.total - y.total);
+  return `<div class="ch-sec">Sudoku dne</div><div class="pk-box">
+      <button type="button" class="pk-row" data-chsd="den"><span>⭐ <b>Sudoku dne</b> · pro všechny stejné</span>${d && d.done ? `<small>vyřešeno · ${sdFmt(d.total)}</small>` : d ? `<em>Pokračovat</em>` : `<em>Hrát</em>`}</button>
+      ${list.length ? `<div class="sd-lb">${list.map((t, k) => `<div class="${String(t.cislo) === String(O.me) ? "me" : ""}"><span>${k + 1}.</span><b>${esc(shortName(nameOf(t.cislo) || t.jmeno || ""))}</b><small>${t.wrong ? sdChyb(t.wrong) : "bez chyby"}</small><i>${sdFmt(t.total)}</i></div>`).join("")}</div>` : `<p class="ch-empty" style="margin:6px 0 0">Dnes ho zatím nikdo nevyřešil.</p>`}
+    </div>
+    <div class="ch-sec">Hra o samotě</div><div class="pk-box">
+      ${solo ? `<button type="button" class="pk-row" data-chsd="sam"><span>${SD_IC} <b>Rozehraná hra</b> · ${SD_LV[solo.level].name.toLowerCase()}</span><small>${[...solo.cells].filter(c => c !== "0").length}/81 · ${sdFmt(solo.ms)}</small></button>` : ""}
+      <div class="sd-lv">${Object.entries(SD_LV).map(([k, v]) => `<button type="button" data-chsdlv="${k}" aria-pressed="${lv === k}">${v.name}</button>`).join("")}</div>
+      <div class="pk-btns"><button type="button" class="pk-b" data-chsdnew>Nová hra · ${SD_LV[lv].name.toLowerCase()}</button></div>
+    </div>
+    <div class="ch-sec">Statistiky</div><div class="pk-stat"><div class="pk-sr"><span>Vyřešeno celkem</span><span><b>${st.solved || 0}</b></span></div>${Object.entries(SD_LV).map(([k, v]) => st.best && st.best[k] ? `<div class="pk-sr"><span>Nejlepší čas · ${v.name.toLowerCase()}</span><span><b>${sdFmt(st.best[k])}</b></span></div>` : "").join("")}${st.best && st.best.den ? `<div class="pk-sr"><span>Nejlepší sudoku dne</span><span><b>${sdFmt(st.best.den)}</b></span></div>` : ""}</div>`;
+}
+function sdOpen(mode){
+  const a = sdLoad();
+  let P, St;
+  if (mode === "den"){
+    const day = sdToday(), pz = sdDaily(day), d = a.daily && a.daily.date === day ? a.daily : null;
+    P = {...pz, level:"m", date:day};
+    St = d ? {cells:d.cells, ms:d.ms || 0, done:!!d.done, wrong:d.wrong || 0, total:d.total || 0, hint:!!d.hint, notes:d.notes} : {cells:pz.puzzle, ms:0, done:false, wrong:0, total:0, hint:false};
+    sdDaySub();
+  } else {
+    if (!a.solo) sdNewSolo(S.sdLv || "m");
+    const s = sdLoad().solo;
+    P = {puzzle:s.puzzle, solution:s.solution, level:s.level};
+    St = {cells:s.cells, ms:s.ms || 0, done:!!s.done, wrong:s.wrong || 0, total:s.total || 0, hint:!!s.hint, notes:s.notes};
+  }
+  S.sd = {mode, P, St, sel:-1, notesMode:false, notes:Array.isArray(St.notes) && St.notes.length === 81 ? St.notes : new Array(81).fill(0), undo:[], t0:null};
+  hgMount("sdOv", "Sudoku", sdClick); sdStyle();
+  sdStart(); sdRender();
+  if (!S.sdTick) S.sdTick = setInterval(() => { const c = $("sdClock"); if (c && S.sd) c.textContent = sdFmt(S.sd.St.done ? S.sd.St.total : sdEl()); }, 1000);
+  if (!S.sdVis){ S.sdVis = () => { if (!S.sd) return; if (document.hidden){ sdStop(); sdPersist(); } else sdStart(); }; document.addEventListener("visibilitychange", S.sdVis); }
+}
+const sdEl = () => S.sd ? S.sd.St.ms + (S.sd.t0 ? Date.now() - S.sd.t0 : 0) : 0;
+function sdStart(){ const g = S.sd; if (g && !g.St.done && !document.hidden && !g.t0) g.t0 = Date.now(); }
+function sdStop(){ const g = S.sd; if (g && g.t0){ g.St.ms += Date.now() - g.t0; g.t0 = null; } }
+function sdPersist(){
+  const g = S.sd; if (!g) return;
+  const a = sdLoad(), snap = {...g.St, ms:sdEl(), notes:g.notes};
+  if (g.mode === "sam") a.solo = {...a.solo, ...snap}; else a.daily = {date:g.P.date, ...snap};
+  sdSave(a);
+}
+function sdClose(){ sdStop(); sdPersist(); S.sd = null; const v = $("sdOv"); if (v) v.remove(); clearInterval(S.sdTick); S.sdTick = null; if (S.open && S.pkView) renderList(); }
+function sdSet(i, v){ const g = S.sd; g.St.cells = g.St.cells.slice(0, i) + v + g.St.cells.slice(i + 1); if (v !== "0"){ g.notes[i] = 0; for (const p of SD_PEERS[i]) g.notes[p] &= ~(1 << +v); } }
+const sdEditable = i => { const g = S.sd; return i >= 0 && g.P.puzzle[i] === "0" && !g.St.done; };
+function sdAfter(){ if (!S.sd.St.cells.includes("0")) return sdFinish(); sdPersist(); sdRender(); }
+function sdFinish(){
+  const g = S.sd; sdStop();
+  let wrong = 0; for (let i = 0; i < 81; i++) if (g.St.cells[i] !== g.P.solution[i]) wrong++;
+  Object.assign(g.St, {done:true, wrong, total:g.St.ms + wrong * SD_PEN}); g.sel = -1;
+  sdPersist();
+  if (g.mode === "den"){
+    O.db.collection("sudokuDen").doc(g.P.date).collection("casy").doc(String(O.me)).set({cislo:String(O.me), jmeno:meName(), ms:g.St.ms, wrong, total:g.St.total, at:FV().serverTimestamp()})
+      .catch(() => toast("Výsledek se nepodařilo uložit."));
+    sdStat(null, g.St.total); const a = sdLoad(); a.stats.best.den = Math.min(a.stats.best.den || Infinity, g.St.total); sdSave(a);
+  } else sdStat(g.P.level, g.St.total);
+  sdRender();
+}
+function sdClick(e){
+  const c = x => e.target.closest(x), g = S.sd; if (!g) return;
+  if (c("[data-hgx]")){ sdClose(); return; }
+  const cell = c("[data-sdi]"); if (cell){ if (!g.St.done){ g.sel = +cell.dataset.sdi; sdRender(); } return; }
+  const dg = c("[data-sdd]");
+  if (dg){
+    const d = +dg.dataset.sdd;
+    if (!sdEditable(g.sel)){ if (g.sel < 0) toast("Nejdřív klepni na prázdné pole."); return; }
+    g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); if (g.undo.length > 200) g.undo.shift();
+    if (g.notesMode){ if (g.St.cells[g.sel] !== "0") return; g.notes[g.sel] ^= 1 << d; sdPersist(); sdRender(); return; }
+    sdSet(g.sel, g.St.cells[g.sel] === String(d) ? "0" : String(d)); sdAfter(); return;
+  }
+  const t = c("[data-sdt]");
+  if (t){
+    const k = t.dataset.sdt;
+    if (k === "notes"){ g.notesMode = !g.notesMode; sdRender(); return; }
+    if (k === "undo"){ const u = g.undo.pop(); if (!u){ toast("Není co vracet."); return; } g.St.cells = u.cells; g.notes = u.notes; sdPersist(); sdRender(); return; }
+    if (k === "erase"){ if (!sdEditable(g.sel)) return; if (g.St.cells[g.sel] === "0" && !g.notes[g.sel]) return; g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); if (g.St.cells[g.sel] !== "0") sdSet(g.sel, "0"); else g.notes[g.sel] = 0; sdPersist(); sdRender(); return; }
+    if (k === "hint"){
+      if (g.St.hint){ toast("Nápovědu už jsi v téhle hře použil."); return; }
+      let i = sdEditable(g.sel) && g.St.cells[g.sel] !== g.P.solution[g.sel] ? g.sel : -1;
+      if (i < 0){ const free = []; for (let j = 0; j < 81; j++) if (g.St.cells[j] === "0") free.push(j); if (!free.length) return; i = free[Math.floor(Math.random() * free.length)]; }
+      g.undo.push({cells:g.St.cells, notes:g.notes.slice()}); g.St.hint = true; g.sel = i; sdSet(i, g.P.solution[i]); sdAfter(); return;
+    }
+  }
+  if (c("[data-sdagain]") && g.mode === "sam"){ sdNewSolo(g.P.level); sdOpen("sam"); }
+}
+function sdRender(){
+  const v = $("sdOv"), g = S.sd; if (!v || !g) return;
+  const {P, St} = g, cells = St.cells, sv = g.sel >= 0 && cells[g.sel] !== "0" ? cells[g.sel] : null;
+  let b = "";
+  for (let i = 0; i < 81; i++){
+    const val = cells[i], given = P.puzzle[i] !== "0"; let cl = "";
+    if (sdCol(i) === 2 || sdCol(i) === 5) cl += " r3";
+    if (sdRow(i) === 2 || sdRow(i) === 5) cl += " b3";
+    if (g.sel >= 0 && !St.done && (sdRow(i) === sdRow(g.sel) || sdCol(i) === sdCol(g.sel) || sdBox(i) === sdBox(g.sel))) cl += " hl";
+    if (sv && val === sv && i !== g.sel) cl += " same";
+    if (i === g.sel && !St.done) cl += " sel";
+    if (!given && val !== "0") cl += " u";
+    if (St.done && !given && val !== P.solution[i]) cl += " err";
+    let inner = val !== "0" ? val : "";
+    if (val === "0" && g.notes[i]) inner = `<span class="sdn">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<i>${g.notes[i] & (1 << d) ? d : ""}</i>`).join("")}</span>`;
+    b += `<button type="button" class="${cl.trim()}" data-sdi="${i}">${inner}</button>`;
+  }
+  const cnt = new Array(10).fill(0); for (const ch of cells) cnt[+ch]++;
+  const pad = St.done ? "" : `<div class="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => { const left = 9 - cnt[d]; return `<button type="button" data-sdd="${d}" class="${left <= 0 ? "dn" : ""}">${d}<small>${left <= 0 ? "✓" : left}</small></button>`; }).join("")}</div>
+    <div class="sd-tools"><button type="button" data-sdt="undo"><b>↶</b>Zpět</button><button type="button" data-sdt="erase"><b>⌫</b>Smazat</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><b>✎</b>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><b>💡</b>Nápověda (${St.hint ? 0 : 1})</button></div>
+    <p class="pk-cap">Chyby se ukážou až po vyplnění celé mřížky, každá přidá 30 s.</p>`;
+  const list = (S.sdDayL || []).slice().sort((x, y) => x.total - y.total);
+  let end = "";
+  if (St.done){
+    const res = `<div class="sd-res"><span>Tvůj čas</span><b>${sdFmt(St.total)}</b><small>${sdFmt(St.ms)}${St.wrong ? ` · ${sdChyb(St.wrong)} (+${sdFmt(St.wrong * SD_PEN)})` : " · bez chyby 🎯"}</small></div>`;
+    end = g.mode === "den"
+      ? `<p class="pk-st win">Sudoku dne vyřešeno ✅</p>${res}${list.length ? `<div class="sd-lb">${list.map((t, k) => `<div class="${String(t.cislo) === String(O.me) ? "me" : ""}"><span>${k + 1}.</span><b>${esc(shortName(nameOf(t.cislo) || t.jmeno || ""))}</b><small>${t.wrong ? sdChyb(t.wrong) : "bez chyby"}</small><i>${sdFmt(t.total)}</i></div>`).join("")}</div>` : ""}`
+      : `<p class="pk-st win">Vyřešeno! 🎉</p>${res}<div class="pk-btns"><button type="button" class="pk-b" data-sdagain>Nová hra · ${SD_LV[P.level].name.toLowerCase()}</button></div>`;
+  }
+  const sub = g.mode === "den" ? `sudoku dne · ${+P.date.slice(8)}. ${+P.date.slice(5, 7)}.` : `sám · ${SD_LV[P.level].name.toLowerCase()}`;
+  const info = g.mode === "den" && !St.done ? `<p class="pk-cap">${list.length ? `Dnes už vyřešili: ${list.map(t => esc(shortName(nameOf(t.cislo) || t.jmeno || ""))).join(", ")}` : "Dnes ho zatím nikdo nevyřešil."}</p>` : "";
+  v.innerHTML = `<div class="pk-in">${hgTop("Sudoku", `<span id="sdClock" class="sd-clock">${sdFmt(St.done ? St.total : sdEl())}</span>`)}<p class="pk-cap" style="margin:0 0 6px">${sub}</p>
+    <div class="sd-b">${b}</div>${pad}${info}${end}</div>`;
+}
+function sdStyle(){
+  if ($("sdCss")) return;
+  const s = document.createElement("style"); s.id = "sdCss";
+  s.textContent = `.sd-b{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;max-width:420px;margin:0 auto;border:2.5px solid var(--ink,#1D2A4D);border-radius:10px;overflow:hidden;background:var(--sheet,#fff)}
+.sd-b button{border:0;border-right:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);border-bottom:1px solid color-mix(in srgb,var(--ink,#1D2A4D) 22%,transparent);background:transparent;color:var(--ink,#1D2A4D);font:700 clamp(17px,5.2vw,24px)/1 var(--f-cond,sans-serif);padding:0;display:flex;align-items:center;justify-content:center;position:relative;min-width:0}
+.sd-b button:nth-child(9n){border-right:0}.sd-b button:nth-last-child(-n+9){border-bottom:0}
+.sd-b button.r3{border-right:2.5px solid var(--ink,#1D2A4D)}.sd-b button.b3{border-bottom:2.5px solid var(--ink,#1D2A4D)}
+.sd-b button.hl{background:color-mix(in srgb,#3B82F6 10%,transparent)}.sd-b button.same{background:color-mix(in srgb,#3B82F6 22%,transparent)}
+.sd-b button.sel{background:color-mix(in srgb,#F2D24A 55%,transparent)}.sd-b button.u{color:#2F6FD6}.sd-b button.err{color:#D04848;background:color-mix(in srgb,#D04848 14%,transparent)}
+.sdn{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;padding:1px}.sdn i{font:600 9px/1 var(--f-body,sans-serif);font-style:normal;display:flex;align-items:center;justify-content:center;opacity:.75}
+.sd-pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;max-width:420px;margin:10px auto 0}
+.sd-pad button{border:0;border-radius:10px;background:color-mix(in srgb,var(--ink,#1D2A4D) 9%,transparent);color:var(--ink,#1D2A4D);font:800 22px/1 var(--f-cond,sans-serif);padding:8px 0 5px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sd-pad button small{font:600 10px/1 var(--f-body,sans-serif);opacity:.6}.sd-pad button.dn{opacity:.35}
+.sd-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:420px;margin:8px auto 0}
+.sd-tools button{border:0;border-radius:10px;background:transparent;color:var(--ink,#1D2A4D);font:600 12px/1.2 var(--f-body,sans-serif);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+.sd-tools button b{font-size:19px}.sd-tools button.on{background:var(--ink,#1D2A4D);color:var(--paper,#fff)}.sd-tools button.used{opacity:.4}
+.sd-clock{font:800 18px/1 var(--f-cond,sans-serif);font-variant-numeric:tabular-nums}
+.sd-res{display:flex;align-items:baseline;gap:10px;justify-content:center;margin:6px 0}.sd-res b{font:800 30px/1 var(--f-cond,sans-serif)}.sd-res small{opacity:.7}
+.sd-lb{margin:8px 0 0;display:grid;gap:4px}.sd-lb div{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink,#1D2A4D) 6%,transparent)}
+.sd-lb div.me{background:color-mix(in srgb,#F2D24A 30%,transparent)}.sd-lb span{width:22px;opacity:.6;font-weight:700}.sd-lb b{flex:1;font-weight:600}.sd-lb small{opacity:.6}.sd-lb i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
+.sd-lv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.sd-lv button{border:1.5px solid var(--line,#DDE1E7);background:transparent;border-radius:10px;padding:8px;font-weight:700;color:var(--ink,#1D2A4D)}
+.sd-lv button[aria-pressed="true"]{background:var(--ink,#1D2A4D);color:var(--paper,#fff);border-color:var(--ink,#1D2A4D)}
+.hub-tabs.n5{grid-template-columns:repeat(5,1fr)}.hub-tabs.n5 button{padding:7px 1px;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
+.hub-tabs.n5 button span{font-size:18px;line-height:1;font-family:"DejaVu Sans","Segoe UI Symbol",sans-serif;display:flex;align-items:center;justify-content:center;height:20px}`;
+  document.head.appendChild(s);
 }
 
 window.SluzbyChat = CH;
