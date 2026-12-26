@@ -338,7 +338,7 @@ const STYLE = `
 .pk-mini i.X::after{inset:8%;border-radius:0;background:linear-gradient(45deg,transparent 40%,#1D2A4D 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,#1D2A4D 40% 60%,transparent 60%)}
 .pk-mini i.O::after{border:1.6px solid #D04848}
 .pk-mini i.l{background:#FFF3B0}.pk-mini i.w{background:#CDEFD8}
-.ch-root .pk-hub{position:relative;flex:none;width:46px;height:46px;border-radius:50%;background:#F2D24A;border:2px solid #C9A90F;display:flex;align-items:center;justify-content:center;padding:0}
+.ch-root .pk-hub{position:relative;flex:none;width:46px;height:46px;border-radius:50%;background:#F2D24A;border:2px solid #C9A90F;color:#1D2A4D;display:flex;align-items:center;justify-content:center;padding:0}
 .pk-hub i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#D04848;color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:20px;padding:0 5px}
 .pk-stat{background:var(--sheet,#FAFBF7);border-radius:14px;padding:10px 12px;margin:0 0 6px}
 .pk-big{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px;margin:0 0 6px}
@@ -364,7 +364,7 @@ const STYLE = `
 .ch-root .pk-b,.pk-b{flex:1;border:1.5px solid var(--ink,#1D2A4D);border-radius:10px;background:var(--ink,#1D2A4D);color:var(--paper,#fff);font:inherit;font-weight:600;padding:10px 8px;cursor:pointer}
 .ch-root .pk-b.sec,.pk-b.sec{background:transparent;color:var(--ink,#1D2A4D)}
 .pk-b:disabled{opacity:.4;cursor:default}
-.ch-root .ch-ib.pk{background:#F2D24A;border-color:#C9A90F}
+.ch-root .ch-ib.pk{background:#F2D24A;border-color:#C9A90F;color:#1D2A4D}
 .pk-ov{position:fixed;inset:0;z-index:72;background:var(--paper,#E6EAE4);color:var(--ink,#1D2A4D);overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--f-body,inherit)}
 .pk-ov,.pk-ov *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .pk-in{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 10px) 8px calc(env(safe-area-inset-bottom,0px) + 16px)}
@@ -946,7 +946,7 @@ function hCardHTML(id, t){
 function renderList(){
   const el = $("chList"); if (!el || !S.open) return;
   const sub = S.archive || S.pick || S.pickHra || S.pkView, nT = pkTurnCount() + (PK_ON() ? ldoTurnCount() + hgTurnCount("px") + hgTurnCount("sh") : 0);
-  const pkBtn = PK_ON() && !sub ? `<button type="button" class="pk-hub" data-chpkhub aria-label="Hry${nT ? ` – jsi na tahu (${nT})` : ""}" title="Hry – piškvorky, lodě, pexeso, šachy">${PK_ICO(30, 1)}${nT ? `<i>${nT}</i>` : ""}</button>` : "";
+  const pkBtn = PK_ON() && !sub ? `<button type="button" class="pk-hub" data-chpkhub aria-label="Hry${nT ? ` – jsi na tahu (${nT})` : ""}" title="Hry">${GM_ICO(28)}${nT ? `<i>${nT}</i>` : ""}</button>` : "";
   const head = `<div class="ch-h"><h2>${S.archive ? "Archiv hlídek" : S.pickHra ? ({ld:"Lodě", px:"Pexeso", sh:"Šachy"}[S.pickHra] || "Piškvorky") + " – výzva" : S.pkView ? "Hry" : S.pick ? "Nová zpráva" : "Chat"}</h2>${pkBtn}${sub ? `<button type="button" class="ch-sec" data-chback-list style="margin:0;border:1.5px solid currentColor;border-radius:8px;padding:5px 10px;background:transparent;font-size:14px">‹ Zpět</button>` : ""}<button type="button" class="ch-x" data-chclose aria-label="Zavřít chat">✕</button></div>`;
   const test = S.set && !S.set.vsem ? `<p class="ch-test"><b>Testovací provoz</b> – chat zatím vidí jen ${testeri().map(c => esc(nameOf(c))).join(", ")}.</p>` : "";
   el.classList.toggle("ik-zone", !!(S.pkView || S.pickHra));
@@ -1059,7 +1059,7 @@ function renderHead(){
   h.className = "ch-th" + (t && t.typ === "hlidka" ? " " + (t.kind === "N" ? "N" : "D") : "");
   h.innerHTML = `<div class="ch-side l"><button type="button" class="ch-back" data-chback aria-label="Zpět na seznam chatů"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
     <div class="ch-tb${hav ? " av" : ""}">${hav}<span><b>${esc(t && t.typ === "hlidka" && !S.two ? hTitle(t, true) : titleOf(tid, t))}</b>${sub === null ? `<small id="chPeer" class="${peerLine() === "online" ? "on" : ""}">${esc(peerLine())}</small>` : `<small>${esc(sub)}</small>`}</span></div>
-    <div class="ch-side r">${PK_ON() && peer && tid !== "vsichni" ? `<button type="button" class="ch-ib pk" data-chgames="${esc(peer)}" aria-label="Hry s ${esc(nameOf(peer))}" title="Hry – piškvorky, lodě, pexeso, šachy">${PK_ICO(26)}</button>` : ""}<button type="button" class="ch-ib${S.searchOn ? " on" : ""}" data-chsearch aria-label="Hledat ve vlákně" title="Hledat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
+    <div class="ch-side r">${PK_ON() && peer && tid !== "vsichni" ? `<button type="button" class="ch-ib pk" data-chgames="${esc(peer)}" aria-label="Hry s ${esc(nameOf(peer))}" title="Hry">${GM_ICO(26)}</button>` : ""}<button type="button" class="ch-ib${S.searchOn ? " on" : ""}" data-chsearch aria-label="Hledat ve vlákně" title="Hledat"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
     ${O.desk ? `<button type="button" class="ch-x" data-chclose aria-label="Zavřít chat">✕</button>` : ""}</div>${progHTML(t) ? `<div class="ch-thp">${progHTML(t)}</div>` : ""}`;
   const pb = $("chPinBox");
   if (pb) pb.innerHTML = t && t.pinned ? `<div class="ch-pin">${ic(ICO.pin, 18)}<button type="button" data-chgo="${esc(t.pinned.id)}"><b>${esc(surname(t.pinned.jmeno || ""))}:</b> ${esc(t.pinned.text || "fotka")}</button><button type="button" class="ch-unpin" data-chunpin aria-label="Odepnout">✕</button></div>` : "";
@@ -1677,6 +1677,8 @@ CH.adminHTML = function(){
    Hra proti počítači běží jen v telefonu (localStorage). */
 var PK_ON = () => !!O; // hry vidí každý, kdo má povolený chat
 const PN = 15, PNN = PN * PN, PK_EMPTY = ".".repeat(PNN);
+// ikona Her (ovladač) – tmavá na žlutém kolečku, čitelná ve světlém i tmavém vzhledu
+const GM_ICO = n => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10a4.5 4.5 0 0 1 4.4 5.4l-1 4.6a2.6 2.6 0 0 1-4.5 1.2L14 16h-4l-1.9 2.2a2.6 2.6 0 0 1-4.5-1.2l-1-4.6A4.5 4.5 0 0 1 7 7Z"/><path d="M7.5 9.8v4.4M5.3 12h4.4"/><circle cx="15.6" cy="10.8" r="1.2" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.2" r="1.2" fill="currentColor" stroke="none"/></svg>`;
 const PK_ICO = (n, sw) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M12 2.5v19M2.5 12h19" stroke-width="${sw ? 1.4 : 1.2}" opacity=".55"/><path d="M4.6 4.6l3.8 3.8M8.4 4.6l-3.8 3.8" stroke-width="${sw ? 2.2 : 2}"/><circle cx="17.5" cy="17.5" r="2.4" stroke-width="${sw ? 2.2 : 2}"/></svg>`;
 const PK_LVL = {1:"lehká", 2:"střední", 3:"těžká"};
 const pkCol = i => String.fromCharCode(65 + (i % PN)), pkRow = i => Math.floor(i / PN) + 1;
