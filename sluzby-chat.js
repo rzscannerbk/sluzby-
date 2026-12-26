@@ -3743,7 +3743,7 @@ function sdRender(){
   }
   const cnt = new Array(10).fill(0); for (const ch of cells) cnt[+ch]++;
   const pad = St.done ? "" : `<div class="sd-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => { const left = 9 - cnt[d]; return `<button type="button" data-sdd="${d}" class="${left <= 0 ? "dn" : ""}">${d}<small>${left <= 0 ? "✓" : left}</small></button>`; }).join("")}</div>
-    <div class="sd-tools"><button type="button" data-sdt="undo"><b>↶</b>Zpět</button><button type="button" data-sdt="erase"><b>⌫</b>Smazat</button><button type="button" data-sdt="clear"><b>⟲</b>Vymazat vše</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><b>✎</b>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><b>💡</b>Nápověda (${St.hint ? 0 : 1})</button></div>
+    <div class="sd-tools"><button type="button" data-sdt="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Zpět</button><button type="button" data-sdt="erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5H9l-6 7 6 7h11a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1Z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>Smazat</button><button type="button" data-sdt="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Vymazat vše</button><button type="button" data-sdt="notes" class="${g.notesMode ? "on" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>Poznámky</button><button type="button" data-sdt="hint" class="${St.hint ? "used" : ""}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21.5h3"/><path d="M8.6 14.6A6 6 0 1 1 15.4 14.6c-.6.5-.9 1.2-.9 1.9V18h-5v-1.5c0-.7-.3-1.4-.9-1.9Z"/></svg>Nápověda (${St.hint ? 0 : 1})</button></div>
     <p class="pk-cap">Chyby se ukážou až po vyplnění celé mřížky, každá přidá 30 s.</p>`;
   const list = (S.sdDayL || []).slice().sort((x, y) => x.total - y.total);
   let end = "";
@@ -3772,8 +3772,8 @@ function sdStyle(){
 .sd-pad button{border:0;border-radius:10px;background:color-mix(in srgb,var(--ink,#1D2A4D) 9%,transparent);color:var(--ink,#1D2A4D);font:800 22px/1 var(--f-cond,sans-serif);padding:8px 0 5px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .sd-pad button small{font:600 10px/1 var(--f-body,sans-serif);opacity:.6}.sd-pad button.dn{opacity:.35}
 .sd-tools{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:420px;margin:8px auto 0}
-.sd-tools button{white-space:nowrap;letter-spacing:-.2px;border:0;border-radius:10px;background:transparent;color:var(--ink,#1D2A4D);font:600 11px/1.2 var(--f-body,sans-serif);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
-.sd-tools button b{font-size:19px}.sd-tools button.on{background:var(--ink,#1D2A4D);color:var(--paper,#fff)}.sd-tools button.used{opacity:.4}
+.sd-tools button{white-space:nowrap;letter-spacing:-.2px;border:0;border-radius:10px;background:transparent;color:var(--ink,#1D2A4D);font:600 11px/1.2 var(--f-body,sans-serif);display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:14px;min-height:58px}
+.sd-tools button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.sd-tools button.on{background:var(--ink,#1D2A4D);color:var(--paper,#fff)}.sd-tools button.used{color:var(--ink2,#5A6480);opacity:.6}
 .sd-clock{font:800 18px/1 var(--f-cond,sans-serif);font-variant-numeric:tabular-nums}
 .sd-res{display:flex;align-items:baseline;gap:10px;justify-content:center;margin:6px 0}.sd-res b{font:800 30px/1 var(--f-cond,sans-serif)}.sd-res small{opacity:.7}
 .sd-lb{margin:8px 0 0;display:grid;gap:4px}.sd-lb div{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink,#1D2A4D) 6%,transparent)}
